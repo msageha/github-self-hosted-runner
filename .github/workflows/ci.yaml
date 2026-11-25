@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  # main への変更は PR 経由で入れ、その PR で検証するため push トリガーは置かない
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prek:
+    name: prek
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # gitleaks-history が全履歴を検査する
+          fetch-depth: 0
+
+      # commit 時と同じ hook を全ファイルに実行する。no-commit-to-branch は検証ではないので外す
+      - name: Run prek
+        run: pipx run prek==0.5.10 run --all-files --skip no-commit-to-branch
+
+      - name: Scan the whole history for secrets
+        run: pipx run prek==0.5.10 run --hook-stage manual gitleaks-history --all-files

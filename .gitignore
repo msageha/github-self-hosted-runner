@@ -1,0 +1,31 @@
+*
+
+# ディレクトリを追跡するときは、ディレクトリ自体とその下の両方を許可する (`!/<dir>/` と `!/<dir>/**`)。
+# git は無視したディレクトリの中を見ないので、ディレクトリの行だけでは中のファイルが追跡されない
+!/.github/
+!/.github/**/
+!/.github/workflows/ci.yaml
+
+!/.config/
+!/.config/commitlint.config.mjs
+
+!/runner/
+!/runner/build-golden.sh
+!/runner/config.example
+!/runner/gha-runner-slot.sh
+!/runner/install-launch-agents.sh
+!/runner/lib.sh
+!/runner/provision.sh
+
+!/.gitignore
+!/.gitattributes
+!/.editorconfig
+!/.pre-commit-config.yaml
+!/README.md
+!/typos.toml
+
+# 後に書いた行が優先されるので、許可の行はこの節より上に足す。許可したディレクトリの下でも追跡しない。
+# GitHub App の鍵・VM の ssh 鍵・config は host の ~/.config/gha-runner/ に置き、リポジトリには入れない
+.env*
+*.pem
+*.key

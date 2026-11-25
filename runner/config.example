@@ -1,0 +1,17 @@
+# shellcheck shell=bash disable=SC2034
+# ~/.config/gha-runner/config に写して値を書き換える。runner の script が bash で source する (変数は source する側が使う)。
+
+# runner を登録する GitHub の organization (GitHub App をこの organization に install しておく)
+GHA_ORG=your-org
+# runner の label (JSON の配列)。workflow の runs-on はこの部分集合にする
+GHA_RUNNER_LABELS='["self-hosted", "macOS", "ARM64"]'
+# runner を登録する runner group の ID (Default は 1)
+GHA_RUNNER_GROUP_ID=1
+# golden image の元にする tart の OCI image。host の macOS より新しい macOS の image は動かない
+GHA_BASE_IMAGE=ghcr.io/cirruslabs/macos-golden-gate-xcode:27.2
+# VM 1 台の CPU 数とメモリ (MB)。2 台が同時に動くので、host の CPU 数とメモリの半分程度にする
+GHA_VM_CPU=4
+GHA_VM_MEMORY_MB=7168
+# launchd が script を実行する bash。script を ~/Desktop などの TCC で保護された場所に置くなら、
+# 「デスクトップフォルダ」を許可した Homebrew の bash にする (README「TCC」)
+GHA_LAUNCHD_BASH=/bin/bash
