@@ -24,13 +24,13 @@ flowchart LR
 | network | VM を置く bridge から internet に出られること。専用の VLAN (VLAN aware の bridge と、上流の switch・router の設定が要る) に置くと、LAN の機器と L2 でも分かれる |
 | VM の OS | Ubuntu 26.04。sysbox の対応表にはまだ無い版で、AppArmor の設定を 1 つ足して使う (手順 3) |
 | CPU | x86_64 (Proxmox VE の要件)。label は config の `GHA_RUNNER_LABELS` で合わせる |
-| slot の数 | `GHA_JOB_CPU`・`GHA_JOB_MEMORY_MB` に slot の数を掛けた分に、VM 自身の分 (メモリ 2GB 程度) を足して VM に収まる数 |
+| slot の数 | 同時に動かす job の数。job ごとの上限 (`GHA_JOB_CPU`・`GHA_JOB_MEMORY_MB`) の合計は VM を超えてよい。重い job が重なって VM のメモリが尽きると、kernel は job のプロセスを kill し、dockerd と sysbox は残る |
 
 ## セットアップ
 
 ### 1. VM を作る (Proxmox host)
 
-Proxmox host の shell で、Ubuntu の cloud image から VM を作ります。`<…>` は環境に合わせます。IP は static にし、DNS は LAN の外の resolver にします。下の firewall は LAN 宛をすべて落とすので、LAN の DHCP server と DNS server には届かないためです。メモリは、config の既定 (1 job 8GB) で 2 slot を動かす分に VM 自身の分を足しています。
+Proxmox host の shell で、Ubuntu の cloud image から VM を作ります。`<…>` は環境に合わせます。IP は static にし、DNS は LAN の外の resolver にします。下の firewall は LAN 宛をすべて落とすので、LAN の DHCP server と DNS server には届かないためです。メモリは、config の既定の上限 (1 job 4GB) まで使う job が 2 つ重なっても足りる分に、VM 自身の分 (2GB 程度) を足しています。
 
 ```sh
 img_dir=$(mktemp -d) && cd "$img_dir" &&
@@ -41,7 +41,7 @@ img_dir=$(mktemp -d) && cd "$img_dir" &&
 `sha256sum -c` が `OK` を出したときだけ、同じ shell で VM を作ります。出さなければ取り直します。
 
 ```sh
-qm create <vmid> --name gha-runner --ostype l26 --cpu host --cores 8 --memory 18432 \
+qm create <vmid> --name gha-runner --ostype l26 --cpu host --cores 8 --memory 10240 \
   --net0 virtio,bridge=<bridge>,firewall=1 --scsihw virtio-scsi-single \
   --serial0 socket --vga serial0
 qm set <vmid> --scsi0 <storage>:0,import-from=$img_dir/resolute-server-cloudimg-amd64.img,discard=on,ssd=1

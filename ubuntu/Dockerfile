@@ -1,14 +1,17 @@
 # job を実行するコンテナの image。sysbox で動かし、コンテナごとに専用の dockerd を持つ。
 # build-image.sh が runner の tarball の URL と sha256 を渡して build する
-FROM ubuntu:26.04
+# mise や setup-* が落とす配布済みのバイナリは、GitHub-hosted の ubuntu-latest (24.04) の共有ライブラリを前提に build されている。
+# 26.04 には libxml2.so.2 (swiftlint が使う) が無いなど、新しい版の base image では動かないものがある
+FROM ubuntu:24.04
 
 ARG RUNNER_URL
 ARG RUNNER_SHA256
 
-# job がよく前提にするツール。言語のツールは job が setup-* や mise で入れる
+# job がよく前提にするツールと、配布済みのバイナリが読み込む共有ライブラリ (libxml2: swiftlint)。
+# 言語のツールは job が setup-* や mise で入れる
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends \
-		build-essential ca-certificates curl git git-lfs gnupg jq python3 sudo unzip xz-utils zip \
+		build-essential ca-certificates curl git git-lfs gnupg jq libxml2 python3 sudo unzip xz-utils zip \
 	&& install -m 0755 -d /etc/apt/keyrings \
 	&& curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc \
 	&& . /etc/os-release \
