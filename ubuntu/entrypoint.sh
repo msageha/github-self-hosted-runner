@@ -7,14 +7,16 @@ read -r config
 
 sudo sh -c 'dockerd >/var/log/dockerd.log 2>&1' &
 # timeout: socket を開いた後に応答しない dockerd を待ち続けない
+ready=
 for _ in $(seq 30); do
-	timeout 5 docker info >/dev/null 2>&1 && break
+	timeout 5 docker info >/dev/null 2>&1 && ready=1 && break
 	sleep 1
 done
-if ! timeout 5 docker info >/dev/null 2>&1; then
+if [ -z "$ready" ]; then
 	echo "dockerd did not start" >&2
 	sudo cat /var/log/dockerd.log >&2
 	exit 1
 fi
 
-exec ./run.sh --jitconfig "$config"
+# コンテナのプロセスは VM の ps にも出るので、config は引数でなく環境変数で渡す。runner は読んだ後に自分の環境から消す
+ACTIONS_RUNNER_INPUT_JITCONFIG=$config exec ./run.sh

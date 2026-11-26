@@ -17,9 +17,8 @@ source "$conf/config"
 : "${GHA_VM_CPU:?set GHA_VM_CPU in $conf/config}"
 : "${GHA_VM_MEMORY_MB:?set GHA_VM_MEMORY_MB in $conf/config}"
 : "${GHA_LAUNCHD_BASH:?set GHA_LAUNCHD_BASH in $conf/config}"
-# 配置先では common/ と同じディレクトリに置く (README「セットアップ」)
 # shellcheck source=../common/github-app.sh
-source "$(dirname "${BASH_SOURCE[0]}")/github-app.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../common/github-app.sh"
 
 # runner の VM の元になる tart の VM
 golden=gha-golden

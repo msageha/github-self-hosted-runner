@@ -16,14 +16,17 @@ github() {
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 
 # GitHub App の installation token (有効期限 1 時間) を標準出力に出す。
-# 引数は token に付ける権限 (JSON の object)。App の権限のうち、呼び出し元が使う分だけに絞る
+# 引数は token に付ける権限 (JSON の object)。App の権限のうち、呼び出し元が使う分だけに絞る。
+# $(...) の中では set -e が効かないので、途中の失敗も非 0 の戻り値で返す。
+# 呼び出し元は API の引数に直接埋め込まず、token=$(installation_token ...) と受けて失敗で止まる
 installation_token() {
-	local permissions=$1 now header payload jwt installation_id
+	local permissions=$1 body now header payload jwt installation_id
+	# permissions を省いた request は App のすべての権限の token を返すので、body を作れなければ止める
+	body=$(jq -n --argjson permissions "$permissions" '{permissions: $permissions}') || return
 	now=$(date +%s)
 	header=$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)
 	payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((now - 60)) $((now + 540)) "$(cat "$conf/app-id")" | b64url)
 	jwt="$header.$payload.$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -sign "$conf/app.pem" | b64url)"
-	installation_id=$(github GET "/orgs/$GHA_ORG/installation" "$jwt" | jq -r .id)
-	github POST "/app/installations/$installation_id/access_tokens" "$jwt" \
-		-d "$(jq -n --argjson permissions "$permissions" '{permissions: $permissions}')" | jq -r .token
+	installation_id=$(github GET "/orgs/$GHA_ORG/installation" "$jwt" | jq -er .id) || return
+	github POST "/app/installations/$installation_id/access_tokens" "$jwt" -d "$body" | jq -er .token
 }

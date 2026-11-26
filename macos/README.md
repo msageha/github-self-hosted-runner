@@ -77,12 +77,12 @@ host で行います。
 
    `vm_ed25519` は host から VM に ssh するための鍵で、`build-golden.sh` が golden image に公開鍵を入れます。
 
-6. `common/` と `macos/` の中身を host の同じ置き場所 (例: `~/gha-runner`) に置き、golden image を作ってから slot を登録します。初回の golden image の作成は、image の pull (Xcode 入りで 80GB 近い) を含めて 1 時間以上かかります。
+6. `common/` と `macos/` を host の同じディレクトリ (例: `~/gha-runner`) の下に置き、golden image を作ってから slot を登録します。初回の golden image の作成は、image の pull (Xcode 入りで 80GB 近い) を含めて 1 時間以上かかります。
 
    ```sh
-   rsync -a common/ macos/ ~/gha-runner/
-   ~/gha-runner/build-golden.sh
-   ~/gha-runner/install-launch-agents.sh
+   rsync -a common macos ~/gha-runner/
+   ~/gha-runner/macos/build-golden.sh
+   ~/gha-runner/macos/install-launch-agents.sh
    ```
 
 workflow では `runs-on` に、config の `GHA_RUNNER_LABELS` の部分集合 (例: `[self-hosted, macOS, ARM64]`) を書きます。使えるリポジトリは [runner group](../README.md#runner-group) で決めます。
@@ -114,7 +114,7 @@ bash を更新するときは、unpin して更新し、許可し直します。
 実行中の bash は script を少しずつ読むので、上書きすると実行中の slot が壊れます。`rsync` は一時ファイルに書いてから置き換えるので、そのまま使えます。
 
 ```sh
-rsync -a common/ macos/ ~/gha-runner/
+rsync -a common macos ~/gha-runner/
 ```
 
 `install-launch-agents.sh` は実行中の job も止めるので、slot が job を実行していないときに使います。

@@ -29,6 +29,7 @@
 !/ubuntu/entrypoint.sh
 !/ubuntu/gha-runner-slot.sh
 !/ubuntu/gha-runner@.service
+!/ubuntu/gha-runner@.timer
 !/ubuntu/lib.sh
 
 !/.gitignore

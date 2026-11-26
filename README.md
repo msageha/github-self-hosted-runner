@@ -6,7 +6,7 @@ GitHub Actions の self-hosted runner を、job ごとに使い捨てる環境�
 | --- | --- | --- |
 | [`macos/`](macos/README.md) | Apple silicon の Mac | [tart](https://tart.run/) の macOS の VM |
 | [`ubuntu/`](ubuntu/README.md) | Proxmox VE 上の Ubuntu の VM | [sysbox](https://github.com/nestybox/sysbox) のコンテナ (job ごとに専用の dockerd を持つ) |
-| `common/` | 両方 | GitHub App で GitHub API を呼ぶ処理。各 host には、OS のディレクトリと同じ置き場所に配る |
+| `common/` | 両方 | GitHub App で GitHub API を呼ぶ処理。各 host には OS のディレクトリと並べて配る |
 
 セットアップは、下の GitHub App を用意してから各ディレクトリの README に従います。
 

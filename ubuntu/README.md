@@ -13,7 +13,7 @@ flowchart LR
     image --> slot
 ```
 
-- **slot:** user の systemd が `gha-runner-slot.sh` を繰り返し起動します。1 回の起動で、GitHub App で JIT の runner を登録し、コンテナで job を 1 件実行してコンテナを消します。
+- **slot:** user の systemd の timer が `gha-runner-slot.sh` を、終わるたびに起動し直します。1 回の起動で、GitHub App で JIT の runner を登録し、コンテナで job を 1 件実行してコンテナを消します。
 - **コンテナ:** sysbox で動くので、`--privileged` も VM の `docker.sock` の mount も無しに、コンテナの中で専用の dockerd を動かせます。job の `docker build`・`services:`・`container:` はその dockerd で動き、作った image・volume・コンテナはコンテナと一緒に消えます。コンテナの root は VM では権限の無い uid に対応付けられます。
 - **network:** slot ごとに別の Docker network (bridge) につなぐので、job のコンテナどうしは L2 でもつながりません。Proxmox firewall で VM から LAN 宛を落とすので、internet には出られますが LAN には届きません。
 
@@ -72,10 +72,12 @@ OUT DROP -dest 172.16.0.0/12
 OUT DROP -dest 192.168.0.0/16
 OUT DROP -dest 100.64.0.0/10
 OUT DROP -dest 169.254.0.0/16
+OUT DROP -dest 224.0.0.0/4
+OUT DROP -dest 255.255.255.255
 OUT DROP -dest ::/0
 ```
 
-- `100.64.0.0/10` は Tailscale などの CGNAT の帯域、`169.254.0.0/16` は link-local です。
+- `100.64.0.0/10` は Tailscale などの CGNAT の帯域、`169.254.0.0/16` は link-local です。`224.0.0.0/4` (multicast) と `255.255.255.255` (broadcast) は、同じ L2 の LAN の機器に届く mDNS・SSDP などを落とします。
 - IPv6 は使わないので、外向きをすべて落とします。LAN の機器の link-local や global のアドレスに届かないようにするためです。
 - LAN や Proxmox host が上の帯域の外の IPv4 アドレス (global のアドレス) を持ち、VM から経路があるなら、そのアドレスも同じ形で足します。
 - router のポート転送で LAN のサービスを公開しているなら、VM は global の IP 宛 (この firewall は落とさない) から NAT reflection で LAN に届きます。router で、VM を NAT reflection の対象から外すか、VM から LAN への転送を拒否します。
@@ -133,10 +135,10 @@ sudo reboot
 
 ### 4. 設定と鍵を置く
 
-リポジトリの checkout がある管理端末から、`common/` と `ubuntu/` の中身を VM の同じ置き場所 `~/gha-runner` に置き、[GitHub App](../README.md#github-app) の鍵と config を送ります。
+リポジトリの checkout がある管理端末から、`common/` と `ubuntu/` を VM の `~/gha-runner` の下に置き、[GitHub App](../README.md#github-app) の鍵と config を送ります。
 
 ```sh
-rsync -a common/ ubuntu/ <user>@<VM の IP>:gha-runner/
+rsync -a common ubuntu <user>@<VM の IP>:gha-runner/
 ssh <user>@<VM の IP> 'mkdir -m 700 -p ~/.config/gha-runner'
 scp <ダウンロードした private key>.pem <user>@<VM の IP>:.config/gha-runner/app.pem
 scp ubuntu/config.example <user>@<VM の IP>:.config/gha-runner/config
@@ -154,11 +156,11 @@ chmod 600 ~/.config/gha-runner/app.pem ~/.config/gha-runner/app-id
 image を作り、slot を登録します (例は 2 つ)。slot は、job のコンテナをつなぐ Docker network `gha-runner-<slot>` を初回の起動で作ります。
 
 ```sh
-~/gha-runner/build-image.sh
+~/gha-runner/ubuntu/build-image.sh
 mkdir -p ~/.config/systemd/user
-cp ~/gha-runner/gha-runner@.service ~/.config/systemd/user/
+cp ~/gha-runner/ubuntu/gha-runner@.service ~/gha-runner/ubuntu/gha-runner@.timer ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now gha-runner@1 gha-runner@2
+systemctl --user enable --now gha-runner@1.timer gha-runner@2.timer
 ```
 
 workflow では `runs-on` に、config の `GHA_RUNNER_LABELS` の部分集合 (例: `[self-hosted, Linux, X64]`) を書きます。使えるリポジトリは [runner group](../README.md#runner-group) で決めます。
@@ -170,16 +172,16 @@ workflow では `runs-on` に、config の `GHA_RUNNER_LABELS` の部分集合 (
 image は runner と package の版を作ったときのまま持ちます。runner は古くなると job の開始時に自分を更新してから動くので遅くなり、package の security fix も入りません。定期的に作り直します。`build-image.sh` は build cache を使わずに作り直します。job を実行中か待っているコンテナは古い image のまま次の job を 1 件実行し、その後の slot の起動から新しい image を使います。
 
 ```sh
-~/gha-runner/build-image.sh
+~/gha-runner/ubuntu/build-image.sh
 docker image prune -f
 ```
 
 ### script を更新する
 
-実行中の bash は script を少しずつ読むので、上書きすると実行中の slot が壊れます。`rsync` は一時ファイルに書いてから置き換えるので、管理端末からそのまま使えます。`gha-runner@.service` を変えたときは、`~/.config/systemd/user/` に写して `systemctl --user daemon-reload` します。
+実行中の bash は script を少しずつ読むので、上書きすると実行中の slot が壊れます。`rsync` は一時ファイルに書いてから置き換えるので、管理端末からそのまま使えます。`gha-runner@.service`・`gha-runner@.timer` を変えたときは、`~/.config/systemd/user/` に写して `systemctl --user daemon-reload` します。
 
 ```sh
-rsync -a common/ ubuntu/ <user>@<VM の IP>:gha-runner/
+rsync -a common ubuntu <user>@<VM の IP>:gha-runner/
 ```
 
 ### 止める
@@ -187,7 +189,8 @@ rsync -a common/ ubuntu/ <user>@<VM の IP>:gha-runner/
 実行中の job も止まります。
 
 ```sh
-systemctl --user disable --now gha-runner@1 gha-runner@2
+systemctl --user disable --now gha-runner@1.timer gha-runner@2.timer
+systemctl --user stop gha-runner@1 gha-runner@2
 ```
 
 ### ログ
@@ -203,10 +206,10 @@ job が動く境界は VM の kernel です。kernel の更新は再起動で効
 ### 性能とディスク
 
 - job のコンテナの dockerd は毎回空から始まるので、job が使う Docker の image は毎回 pull します。
-- 空きが 20GB を切ると、slot は新しい job を受けません。job が書いた分 (`/var/lib/docker` と `/var/lib/sysbox`) は job が終われば戻ります。
+- 空きが 20GB を切ると、slot は新しい job を受けません。job が書いた分 (`/var/lib/docker` と `/var/lib/sysbox`) は job が終われば戻ります。job ごとのディスクの上限は無いので、1 つの job が VM のディスクを埋めると、同時に動くほかの job も書き込めずに失敗します。
 
 ## 隔離の範囲
 
 - job どうし: job ごとにコンテナと dockerd を作って消すので、前の job が残したファイル・プロセス・image は次の job から見えません。同時に動く job は別の bridge につながるので、互いに通信できません。
-- job から VM: job のコンテナは VM と kernel を共有します。sysbox は user namespace でコンテナの root を VM の権限の無い uid に対応付けますが、kernel の脆弱性を突かれると VM の root に届き、その VM で後から動く job に手が届きます。VM を job ごとに作り直す方式より境界は弱く、VM を定期的に snapshot へ戻すには Proxmox host での操作が要ります。
+- job から VM: job のコンテナは VM と kernel を共有します。sysbox は user namespace でコンテナの root を VM の権限の無い uid に対応付けますが、kernel の脆弱性を突かれると VM の root に届き、その VM で後から動く job に手が届きます。VM を job ごとに作り直す方式より境界は弱く、VM を定期的に snapshot へ戻すには Proxmox host での操作が要ります。job のコンテナから VM 自身の IP (bridge の gateway と LAN 側のアドレス) には届くので、VM で待ち受けるのは鍵認証の sshd だけにします。
 - VM から外: Proxmox firewall で LAN 宛の IP の通信を落とすので、VM の root を取られても LAN のサービスには届きません。internet には出られます。VM を LAN と同じ bridge に置くと L2 は共有したままなので、VM の root を取られると、ARP のなりすましなどで同じ L2 の機器の通信を妨げられます。専用の VLAN に置くとこれも防げます。

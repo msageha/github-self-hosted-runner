@@ -21,8 +21,8 @@ cleanup() {
 	tart delete "$vm" >/dev/null 2>&1 || true
 	# JIT の runner は job を終えると自分で登録を消すが、job を受ける前に終わると offline のまま残るので、常に消しておく。
 	# 消えていれば 404 になる。job が 1 時間を超えると最初の token は切れているので取り直す
-	if [ -n "$runner_id" ]; then
-		github DELETE "/orgs/$GHA_ORG/actions/runners/$runner_id" "$(installation_token "$permissions")" >/dev/null 2>&1 || true
+	if [ -n "$runner_id" ] && token=$(installation_token "$permissions"); then
+		github DELETE "/orgs/$GHA_ORG/actions/runners/$runner_id" "$token" >/dev/null 2>&1 || true
 	fi
 }
 trap cleanup EXIT
@@ -59,7 +59,8 @@ if [ -z "$ready" ]; then
 	exit 1
 fi
 
-jit=$(github POST "/orgs/$GHA_ORG/actions/runners/generate-jitconfig" "$(installation_token "$permissions")" \
+token=$(installation_token "$permissions")
+jit=$(github POST "/orgs/$GHA_ORG/actions/runners/generate-jitconfig" "$token" \
 	-d "$(jq -n --arg name "$vm-$(date +%Y%m%d%H%M%S)" --argjson labels "$GHA_RUNNER_LABELS" \
 		--argjson group "$GHA_RUNNER_GROUP_ID" \
 		'{name: $name, runner_group_id: $group, labels: $labels, work_folder: "_work"}')")
