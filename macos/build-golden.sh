@@ -51,8 +51,9 @@ tart set "$new" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"
 
 touch "$pause_file"
 echo "waiting for slot $pause_slot to finish its current job and delete VM gha-runner-$pause_slot"
-# slot は VM を clone した後にも印を確かめるので、VM が無くなれば、slot は印を消すまで VM を起動しない
-while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]; .Name == $vm)' >/dev/null; do
+# slot は VM を clone した後にも印を確かめるので、VM が無くなれば、slot は印を消すまで VM を起動しない。
+# tart list が失敗したときに VM が無いとみなして進まないよう、無いことを確かめられるまで待つ
+until tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'all(.[]; .Name != $vm)' >/dev/null; do
 	# 印を付ける前に登録した runner は、job が来るまで VM を止めないので、job を実行していなければ登録を消して終わらせる。
 	# busy を確かめてから消すまでの間に job が割り当てられると、その job は runner を失って失敗する
 	if id=$(cat "$pause_runner_id_file" 2>/dev/null); then
