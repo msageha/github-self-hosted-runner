@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# macOS と Ubuntu の lib.sh が source する、設定の読み込みと、GitHub App での runner の登録・削除。
+# macOS と Ubuntu の lib.sh が source する、設定の読み込み、GitHub App での runner の登録・削除、最新の runner の tarball の検索。
 # 設定と鍵は ~/.config/gha-runner/ に置く (各 OS の README「セットアップ」)。
 
 conf=$HOME/.config/gha-runner
@@ -39,14 +39,25 @@ installation_token() {
 }
 
 # config の label と runner group で JIT (job 1 件限り) の runner を登録し、
-# generate-jitconfig の応答 (runner の ID と名前、runner に渡す encoded_jit_config) を JSON で標準出力に出す
-# 使い方: register_runner <runner の名前>
+# generate-jitconfig の応答 (runner の ID と名前、runner に渡す encoded_jit_config) を JSON で標準出力に出す。
+# 名前には host 名を入れ、同じ organization のほかの host の runner と衝突させない
+# 使い方: register_runner <slot 番号>
 register_runner() {
-	local name=$1 body token
+	local name body token
+	name=$(hostname -s)-$1-$(date +%Y%m%d%H%M%S)
 	body=$(jq -n --arg name "$name" --argjson labels "$GHA_RUNNER_LABELS" --argjson group "$GHA_RUNNER_GROUP_ID" \
 		'{name: $name, runner_group_id: $group, labels: $labels, work_folder: "_work"}') || return
 	token=$(installation_token) || return
 	github POST "/orgs/$GHA_ORG/actions/runners/generate-jitconfig" "$token" -d "$body"
+}
+
+# actions/runner の最新の release から、<platform> (osx-arm64・linux-x64 等) の runner の tarball の
+# URL と sha256 を空白で区切って標準出力に出す
+# 使い方: runner_tarball <platform>
+runner_tarball() {
+	curl -fsS --max-time 60 https://api.github.com/repos/actions/runner/releases/latest |
+		jq -er --arg platform "$1" '.assets[] | select(.name | test("^actions-runner-\($platform)-[0-9.]+\\.tar\\.gz$"))
+			| "\(.browser_download_url) \(.digest | sub("^sha256:"; ""))"'
 }
 
 # organization から runner の登録を消す。既に消えている (404) ときは成功として扱い、curl の error message も出さない。

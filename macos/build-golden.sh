@@ -14,8 +14,7 @@ min_free_gb=45
 
 # 二重に起動すると、互いの VM と slot の印を消し合うので、1 つだけにする。
 # 強制終了で残ったときは、ほかに実行中でないことを確かめてから消す
-lock=$HOME/Library/Caches/gha-runner/build-golden.lock
-mkdir -p "$(dirname "$lock")"
+lock=$state_dir/build-golden.lock
 if ! mkdir "$lock" 2>/dev/null; then
 	echo "another build-golden.sh is running (remove $lock if it is not)" >&2
 	exit 1
@@ -40,25 +39,25 @@ if [ "$free_gb" -lt "$min_free_gb" ]; then
 	exit 1
 fi
 
+runner=$(runner_tarball osx-arm64)
+read -r runner_url runner_sha256 <<<"$runner"
+
 touch "$pause_file"
 echo "waiting for slot $pause_slot to finish its current job"
-while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]; .Name == $vm and .Running)' >/dev/null; do
-	# 印を付ける前に登録した runner は、job が来るまで VM を止めないので、job を実行していない登録を消して終わらせる。
-	# 一覧を取ってから消すまでの間に job が割り当てられると、その job は runner を失って失敗する
-	token=$(installation_token)
-	for id in $(github GET "/orgs/$GHA_ORG/actions/runners?per_page=100" "$token" |
-		jq -r --arg prefix "gha-runner-$pause_slot-" '.runners[] | select((.name | startswith($prefix)) and (.busy | not)) | .id'); do
+# slot は VM を clone した後にも印を確かめるので、VM が無くなれば、slot は印を消すまで VM を起動しない
+while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]; .Name == $vm)' >/dev/null; do
+	# 印を付ける前に登録した runner は、job が来るまで VM を止めないので、job を実行していなければ登録を消して終わらせる。
+	# busy を確かめてから消すまでの間に job が割り当てられると、その job は runner を失って失敗する
+	if id=$(cat "$pause_runner_id_file" 2>/dev/null) && token=$(installation_token) &&
+		github GET "/orgs/$GHA_ORG/actions/runners/$id" "$token" 2>/dev/null | jq -e '.busy | not' >/dev/null; then
 		delete_runner "$id" || true
-	done
+	fi
 	sleep 30
 done
 
-release=$(curl -fsS --max-time 60 https://api.github.com/repos/actions/runner/releases/latest)
-runner_asset=$(jq '.assets[] | select(.name | test("osx-arm64"))' <<<"$release")
-runner_url=$(jq -r .browser_download_url <<<"$runner_asset")
-runner_sha256=$(jq -r '.digest | sub("^sha256:"; "")' <<<"$runner_asset")
-
 tart delete "$new" >/dev/null 2>&1 || true
+# clone は local の cache に同じ tag の image があれば registry を見ないので、tag が指す image の更新を pull で取り込む
+tart pull "$image"
 tart clone "$image" "$new"
 tart set "$new" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"
 tart run "${tart_run_opts[@]}" "$new" >/dev/null 2>&1 &
