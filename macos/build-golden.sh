@@ -9,9 +9,9 @@ source "$(dirname "$0")/lib.sh"
 image=${1:-$GHA_BASE_IMAGE}
 new=$golden-new
 old=$golden-old
-# slot 2 を止めるまでの pull と clone の間も両方の slot の VM が job を実行できるよう、
-# 新しい golden image の分 (10〜15GB) に加えて、slot が job を受ける下限 (30GB) の 2 台分を残す
-min_free_gb=75
+# 作り直しの間も止めない slot 1 が job を受ける下限 (30GB) に、同じ image から作り直すときの pull と golden image の分 (15GB) を足す。
+# image を変えたときの pull は local の image と異なる layer の分を書き込み、量が事前に分からないので含めない (README「golden image を作り直す」)
+min_free_gb=45
 
 # 二重に起動すると、互いの VM と slot の印を消し合うので、1 つだけにする。
 # 強制終了で残ったときは、ほかに実行中でないことを確かめてから消す
@@ -42,13 +42,8 @@ fi
 
 runner=$(runner_tarball osx-arm64)
 read -r runner_url runner_sha256 <<<"$runner"
-# VM の枠を使わない pull と clone は、slot を止める前に済ませ、slot を止める時間を短くする。
-# pull: clone は local の cache に同じ tag の image があれば registry を見ないので、tag が指す image の更新を取り込む
-tart pull "$image"
-tart delete "$new" >/dev/null 2>&1 || true
-tart clone "$image" "$new"
-tart set "$new" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"
 
+# pull は slot 2 を止めてから行う。image を変えると数十 GB を書き込むので、両方の slot の job と disk を奪い合わせない
 touch "$pause_file"
 echo "waiting for slot $pause_slot to finish its current job and delete VM gha-runner-$pause_slot"
 # slot は VM を clone した後にも印を確かめるので、VM が無くなれば、slot は印を消すまで VM を起動しない。
@@ -65,6 +60,11 @@ until tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'all(.[]
 	sleep 30
 done
 
+# clone は local の cache に同じ tag の image があれば registry を見ないので、pull で tag が指す image の更新を取り込む
+tart pull "$image"
+tart delete "$new" >/dev/null 2>&1 || true
+tart clone "$image" "$new"
+tart set "$new" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"
 tart run "${tart_run_opts[@]}" "$new" >/dev/null 2>&1 &
 ip=$(tart ip --wait 180 "$new")
 for _ in $(seq 60); do
