@@ -41,9 +41,12 @@ fi
 
 runner=$(runner_tarball osx-arm64)
 read -r runner_url runner_sha256 <<<"$runner"
-# clone は local の cache に同じ tag の image があれば registry を見ないので、tag が指す image の更新を取り込む。
-# VM を起動しない pull は、slot を止める前に済ませる
+# VM の枠を使わない pull と clone は、slot を止める前に済ませ、slot を止める時間を短くする。
+# pull: clone は local の cache に同じ tag の image があれば registry を見ないので、tag が指す image の更新を取り込む
 tart pull "$image"
+tart delete "$new" >/dev/null 2>&1 || true
+tart clone "$image" "$new"
+tart set "$new" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"
 
 touch "$pause_file"
 echo "waiting for slot $pause_slot to finish its current job and delete VM gha-runner-$pause_slot"
@@ -60,9 +63,6 @@ while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]
 	sleep 30
 done
 
-tart delete "$new" >/dev/null 2>&1 || true
-tart clone "$image" "$new"
-tart set "$new" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"
 tart run "${tart_run_opts[@]}" "$new" >/dev/null 2>&1 &
 ip=$(tart ip --wait 180 "$new")
 for _ in $(seq 60); do

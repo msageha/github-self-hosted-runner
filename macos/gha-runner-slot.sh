@@ -29,6 +29,9 @@ exit_if_paused() {
 cleanup() {
 	tart stop "$vm" >/dev/null 2>&1 || true
 	tart delete "$vm" >/dev/null 2>&1 || true
+	if [ "$slot" = "$pause_slot" ]; then
+		rm -f "$pause_runner_id_file"
+	fi
 	# JIT の runner は job を終えると自分で登録を消すが、job を受ける前に終わると offline のまま残るので、常に消しておく
 	if [ -n "$runner_id" ]; then
 		delete_runner "$runner_id" || true
