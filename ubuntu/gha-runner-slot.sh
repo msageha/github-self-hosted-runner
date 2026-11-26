@@ -39,7 +39,7 @@ fi
 # 名前は gha-ubuntu- で始める。macOS の build-golden.sh は名前の prefix gha-runner-<slot>- で自分の runner を選んで消すので、
 # 同じ organization の Ubuntu の runner がそれに一致しないようにする
 jit=$(register_runner "gha-ubuntu-$(hostname -s)-$slot-$(date +%Y%m%d%H%M%S)")
-runner_id=$(jq -er .runner.id <<<"$jit")
+runner_id=$(jq -er '.runner.id // empty' <<<"$jit")
 echo "registered runner $(jq -r .runner.name <<<"$jit") (id $runner_id)"
 
 # JIT の runner は job を 1 件終えると終了する。config は docker のコマンドラインに出さず stdin で渡す。

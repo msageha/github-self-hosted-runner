@@ -8,7 +8,7 @@ GHA_RUNNER_LABELS='["self-hosted", "Linux", "X64"]'
 # runner を登録する runner group の ID (Default は 1)
 GHA_RUNNER_GROUP_ID=1
 # job 1 件 (コンテナ 1 つ) が使える CPU 数とメモリ (MB) の上限。1 つの job が暴走しても VM 自身の分が残る値にする。
-# 上限の合計は VM を超えてよい: VM のメモリが尽きたときに kernel が kill するのは、最も多くメモリを使う job のプロセスで、
+# 上限の合計は VM を超えてよい: VM のメモリが尽きたときに kernel が kill するのは最も多くメモリを使うプロセス (ふつうは job のもの) で、
 # dockerd と sysbox は oom_score_adj が低いので選ばれにくい
 GHA_JOB_CPU=4
 GHA_JOB_MEMORY_MB=4096

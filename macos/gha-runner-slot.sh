@@ -58,7 +58,7 @@ if [ -z "$ready" ]; then
 fi
 
 jit=$(register_runner "$vm-$(date +%Y%m%d%H%M%S)")
-runner_id=$(jq -er .runner.id <<<"$jit")
+runner_id=$(jq -er '.runner.id // empty' <<<"$jit")
 log "registered runner $(jq -r .runner.name <<<"$jit") (id $runner_id) on $ip"
 
 # JIT の runner は job を 1 件終えると終了する。

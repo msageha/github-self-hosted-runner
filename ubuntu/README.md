@@ -24,7 +24,7 @@ flowchart LR
 | network | VM を置く bridge から internet に出られること。専用の VLAN (VLAN aware の bridge と、上流の switch・router の設定が要る) に置くと、LAN の機器と L2 でも分かれる |
 | VM の OS | Ubuntu 26.04。sysbox の対応表にはまだ無い版で、AppArmor の設定を 1 つ足して使う (手順 3) |
 | CPU | x86_64 (Proxmox VE の要件)。label は config の `GHA_RUNNER_LABELS` で合わせる |
-| slot の数 | 同時に動かす job の数。job ごとの上限 (`GHA_JOB_CPU`・`GHA_JOB_MEMORY_MB`) の合計は VM を超えてよい。重い job が重なって VM のメモリが尽きると、kernel は最も多くメモリを使う job のプロセスを kill する (dockerd と sysbox は `oom_score_adj` が低く選ばれにくい)。job ごとのプロセス・thread の数の上限 (8192) は、slot の数を掛けても VM の `kernel.threads-max` を下回るようにする |
+| slot の数 | 同時に動かす job の数。job ごとの上限 (`GHA_JOB_CPU`・`GHA_JOB_MEMORY_MB`) の合計は VM を超えてよい。重い job が重なって VM のメモリが尽きると、kernel は最も多くメモリを使うプロセス (ふつうは job のもの) を kill する。dockerd と sysbox は `oom_score_adj` が低く選ばれにくい。job ごとのプロセス・thread の数の上限 (8192) に slot の数を掛けても、VM 自身の分を残して VM の `kernel.threads-max` (`sysctl kernel.threads-max`) を下回るようにする |
 
 ## セットアップ
 
@@ -106,7 +106,7 @@ sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plug
 sudo usermod -aG docker "$USER"
 ```
 
-sysbox は [release](https://github.com/nestybox/sysbox/releases) の package を、release に載っている sha256 と照合して入れます (例は v0.7.2 の amd64)。installer が Docker の設定 (`/etc/docker/daemon.json`) に `sysbox-runc` を足して Docker を再起動します。installer は、Docker の network の帯域が `daemon.json` に無ければ、`bip` (docker0) を `172.20.0.1/16`、`default-address-pools` (slot の network) を `172.25.0.0/16` にします。管理端末や VPN の IP がこの帯域にあると、Docker の再起動の後、VM からの応答がその帯域の Docker の bridge に流れて ssh が切れます。installer は default gateway の先にある帯域との重なりを調べないので、LAN の別の segment や VPN の帯域と重なるときは、sysbox を入れる前に、重ならない帯域を書いておきます (installer は既にある値を変えません)。
+sysbox は [release](https://github.com/nestybox/sysbox/releases) の package を、release に載っている sha256 と照合して入れます (例は v0.7.2 の amd64)。installer が Docker の設定 (`/etc/docker/daemon.json`) に `sysbox-runc` を足して Docker を再起動します。installer は、Docker の network の帯域が `daemon.json` に無ければ、`bip` (docker0) を `172.20.0.1/16`、`default-address-pools` (slot の network) を `172.25.0.0/16` にします。管理端末や VPN の IP がこの帯域にあると、VM からの応答がその帯域の Docker の bridge (docker0 は Docker の再起動の後、slot の network は slot が作った後) に流れて ssh が切れます。installer は default gateway の先にある帯域との重なりを調べないので、LAN の別の segment や VPN の帯域と重なるときは、sysbox を入れる前に、重ならない帯域を書いておきます (installer は既にある値を変えません)。Docker を入れた直後の VM には `daemon.json` が無いので、次のように作ります。
 
 ```sh
 echo '{"bip": "<docker0 の IP>/<prefix>", "default-address-pools": [{"base": "<帯域>/16", "size": 24}]}' | sudo tee /etc/docker/daemon.json >/dev/null
