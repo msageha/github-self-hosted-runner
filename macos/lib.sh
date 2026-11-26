@@ -1,24 +1,17 @@
 # shellcheck shell=bash disable=SC2034
 # gha-runner-slot.sh・build-golden.sh・install-launch-agents.sh が source する、設定の読み込みと共通の値。
-# 設定と鍵は ~/.config/gha-runner/ に置く (README「セットアップ」)。
 # SC2034: ここで定義する変数は source する script が使うので、このファイル単体では未使用に見える
 
 # tart は PATH の softnet を sudo で起動する。sudo を許可した root の持ち物の /usr/local/sbin/softnet を、
 # ユーザーが書き換えられる Homebrew の softnet より先に見つけさせる (README「セットアップ」)
 export PATH=/usr/local/sbin:/opt/homebrew/bin:$PATH
 
-conf=$HOME/.config/gha-runner
-# shellcheck source=config.example
-source "$conf/config"
-: "${GHA_ORG:?set GHA_ORG in $conf/config}"
-: "${GHA_RUNNER_LABELS:?set GHA_RUNNER_LABELS in $conf/config}"
-: "${GHA_RUNNER_GROUP_ID:?set GHA_RUNNER_GROUP_ID in $conf/config}"
+# shellcheck source=../common/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
 : "${GHA_BASE_IMAGE:?set GHA_BASE_IMAGE in $conf/config}"
 : "${GHA_VM_CPU:?set GHA_VM_CPU in $conf/config}"
 : "${GHA_VM_MEMORY_MB:?set GHA_VM_MEMORY_MB in $conf/config}"
 : "${GHA_LAUNCHD_BASH:?set GHA_LAUNCHD_BASH in $conf/config}"
-# shellcheck source=../common/github-app.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../common/github-app.sh"
 
 # runner の VM の元になる tart の VM
 golden=gha-golden

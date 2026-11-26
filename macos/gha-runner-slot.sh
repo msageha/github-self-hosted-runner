@@ -10,7 +10,6 @@ source "$(dirname "$0")/lib.sh"
 vm=gha-runner-$slot
 # VM 1 台が job 中に書き込む分 (DerivedData・Gradle・simulator) を残す
 min_free_gb=30
-permissions='{"organization_self_hosted_runners": "write"}'
 
 runner_id=
 
@@ -19,10 +18,9 @@ log() { echo "$(date '+%F %T') [slot $slot] $*"; }
 cleanup() {
 	tart stop "$vm" >/dev/null 2>&1 || true
 	tart delete "$vm" >/dev/null 2>&1 || true
-	# JIT の runner は job を終えると自分で登録を消すが、job を受ける前に終わると offline のまま残るので、常に消しておく。
-	# job が 1 時間を超えると最初の token は切れているので取り直す
-	if [ -n "$runner_id" ] && token=$(installation_token "$permissions"); then
-		delete_runner "$runner_id" "$token" || true
+	# JIT の runner は job を終えると自分で登録を消すが、job を受ける前に終わると offline のまま残るので、常に消しておく
+	if [ -n "$runner_id" ]; then
+		delete_runner "$runner_id" || true
 	fi
 }
 trap cleanup EXIT
@@ -59,12 +57,8 @@ if [ -z "$ready" ]; then
 	exit 1
 fi
 
-token=$(installation_token "$permissions")
-jit=$(github POST "/orgs/$GHA_ORG/actions/runners/generate-jitconfig" "$token" \
-	-d "$(jq -n --arg name "$vm-$(date +%Y%m%d%H%M%S)" --argjson labels "$GHA_RUNNER_LABELS" \
-		--argjson group "$GHA_RUNNER_GROUP_ID" \
-		'{name: $name, runner_group_id: $group, labels: $labels, work_folder: "_work"}')")
-runner_id=$(jq -r .runner.id <<<"$jit")
+jit=$(register_runner "$vm-$(date +%Y%m%d%H%M%S)")
+runner_id=$(jq -er .runner.id <<<"$jit")
 log "registered runner $(jq -r .runner.name <<<"$jit") (id $runner_id) on $ip"
 
 # JIT の runner は job を 1 件終えると終了する。

@@ -10,7 +10,7 @@
 !/.config/commitlint.config.mjs
 
 !/common/
-!/common/github-app.sh
+!/common/lib.sh
 
 !/macos/
 !/macos/README.md

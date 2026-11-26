@@ -49,10 +49,10 @@ echo "waiting for slot $pause_slot to finish its current job"
 while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]; .Name == $vm and .Running)' >/dev/null; do
 	# 印を付ける前に登録した runner は、job が来るまで VM を止めないので、job を実行していない登録を消して終わらせる。
 	# 一覧を取ってから消すまでの間に job が割り当てられると、その job は runner を失って失敗する
-	token=$(installation_token "$permissions")
+	token=$(installation_token "$runner_permissions")
 	for id in $(github GET "/orgs/$GHA_ORG/actions/runners?per_page=100" "$token" |
 		jq -r --arg prefix "gha-runner-$pause_slot-" '.runners[] | select((.name | startswith($prefix)) and (.busy | not)) | .id'); do
-		delete_runner "$id" "$token" || true
+		delete_runner "$id" || true
 	done
 	sleep 30
 done

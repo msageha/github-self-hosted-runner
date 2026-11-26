@@ -19,7 +19,7 @@ RUN apt-get update \
 		>/etc/apt/sources.list.d/docker.list \
 	&& apt-get update \
 	&& apt-get install -y --no-install-recommends \
-		containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin iptables \
+		containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin \
 	&& rm -rf /var/lib/apt/lists/*
 
 # GitHub-hosted runner と同じく、job は sudo のできる runner ユーザーで動く。
