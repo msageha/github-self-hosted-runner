@@ -30,3 +30,15 @@ installation_token() {
 	installation_id=$(github GET "/orgs/$GHA_ORG/installation" "$jwt" | jq -er .id) || return
 	github POST "/app/installations/$installation_id/access_tokens" "$jwt" -d "$body" | jq -er .token
 }
+
+# organization から runner の登録を消す。既に消えている (404) ときは成功として扱い、curl の error message も出さない。
+# ほかの失敗は、消せずに残った runner を探せるよう ID と HTTP status (接続できなければ 000) を標準エラーに出し、非 0 で返す
+# 使い方: delete_runner <runner の ID> <token>
+delete_runner() {
+	local id=$1 token=$2 status
+	status=$(github DELETE "/orgs/$GHA_ORG/actions/runners/$id" "$token" -o /dev/null -w '%{http_code}' 2>/dev/null) && return
+	local curl_status=$?
+	[ "$status" = 404 ] && return
+	echo "failed to delete runner $id (HTTP $status, curl exit $curl_status)" >&2
+	return 1
+}

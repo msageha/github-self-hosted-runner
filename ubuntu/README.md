@@ -106,7 +106,7 @@ sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plug
 sudo usermod -aG docker "$USER"
 ```
 
-sysbox は [release](https://github.com/nestybox/sysbox/releases) の package を、release に載っている sha256 と照合して入れます (例は v0.7.2 の amd64)。installer が Docker の設定に `sysbox-runc` を足して Docker を再起動します。
+sysbox は [release](https://github.com/nestybox/sysbox/releases) の package を、release に載っている sha256 と照合して入れます (例は v0.7.2 の amd64)。installer が Docker の設定 (`/etc/docker/daemon.json`) に `sysbox-runc` を足して Docker を再起動します。installer は、Docker の network の帯域も `bip` (docker0) の `172.20.0.1/16` と `default-address-pools` (slot の network) の `172.25.0.0/16` に設定します。管理端末や VPN の IP がこの帯域にあると、VM からの応答がその帯域の Docker の bridge に流れ、ssh がつながりません。installer は default gateway の先にある帯域との重なりを調べないので、LAN の別の segment や VPN の帯域と重なるときは、`daemon.json` の 2 つの値を重ならない帯域に変えて Docker を再起動します。
 
 ```sh
 curl -fsSLO https://github.com/nestybox/sysbox/releases/download/v0.7.2/sysbox-ce_0.7.2.linux_amd64.deb &&

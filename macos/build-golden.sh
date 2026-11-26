@@ -52,7 +52,7 @@ while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]
 	token=$(installation_token "$permissions")
 	for id in $(github GET "/orgs/$GHA_ORG/actions/runners?per_page=100" "$token" |
 		jq -r --arg prefix "gha-runner-$pause_slot-" '.runners[] | select((.name | startswith($prefix)) and (.busy | not)) | .id'); do
-		github DELETE "/orgs/$GHA_ORG/actions/runners/$id" "$token" >/dev/null 2>&1 || true
+		delete_runner "$id" "$token" || true
 	done
 	sleep 30
 done

@@ -20,9 +20,9 @@ cleanup() {
 	tart stop "$vm" >/dev/null 2>&1 || true
 	tart delete "$vm" >/dev/null 2>&1 || true
 	# JIT の runner は job を終えると自分で登録を消すが、job を受ける前に終わると offline のまま残るので、常に消しておく。
-	# 消えていれば 404 になる。job が 1 時間を超えると最初の token は切れているので取り直す
+	# job が 1 時間を超えると最初の token は切れているので取り直す
 	if [ -n "$runner_id" ] && token=$(installation_token "$permissions"); then
-		github DELETE "/orgs/$GHA_ORG/actions/runners/$runner_id" "$token" >/dev/null 2>&1 || true
+		delete_runner "$runner_id" "$token" || true
 	fi
 }
 trap cleanup EXIT
