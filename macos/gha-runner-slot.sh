@@ -15,9 +15,23 @@ runner_id=
 
 log() { echo "$(date '+%F %T') [slot $slot] $*"; }
 
+# build-golden.sh が golden image を作り直している間は、VM を消して終わる。
+# build-golden.sh は VM が無くなるのを待つので、launchd が起動し直す間隔を空ける sleep の前に消す
+exit_if_paused() {
+	if [ "$slot" = "$pause_slot" ] && [ -e "$pause_file" ]; then
+		log "paused while the golden image is rebuilt"
+		tart delete "$vm" >/dev/null 2>&1 || true
+		sleep 60
+		exit 0
+	fi
+}
+
 cleanup() {
 	tart stop "$vm" >/dev/null 2>&1 || true
 	tart delete "$vm" >/dev/null 2>&1 || true
+	if [ "$slot" = "$pause_slot" ]; then
+		rm -f "$pause_runner_id_file"
+	fi
 	# JIT の runner は job を終えると自分で登録を消すが、job を受ける前に終わると offline のまま残るので、常に消しておく
 	if [ -n "$runner_id" ]; then
 		delete_runner "$runner_id" || true
@@ -29,11 +43,7 @@ trap cleanup EXIT
 tart stop "$vm" >/dev/null 2>&1 || true
 tart delete "$vm" >/dev/null 2>&1 || true
 
-if [ "$slot" = "$pause_slot" ] && [ -e "$pause_file" ]; then
-	log "paused while the golden image is rebuilt"
-	sleep 60
-	exit 0
-fi
+exit_if_paused
 
 free_gb=$(df -g "$HOME" | awk 'NR == 2 {print $4}')
 if [ "$free_gb" -lt "$min_free_gb" ]; then
@@ -43,6 +53,9 @@ if [ "$free_gb" -lt "$min_free_gb" ]; then
 fi
 
 tart clone "$golden" "$vm"
+# build-golden.sh は印を付けた後、この VM が無くなるのを待ってから自分の VM を起動する。
+# clone の前の確認だけだと、確認から clone までの間に印が付いたとき、VM が同時に 3 台になる
+exit_if_paused
 tart run "${tart_run_opts[@]}" "$vm" >>"$HOME/Library/Logs/gha-runner-$slot.tart.log" 2>&1 &
 ip=$(tart ip --wait 180 "$vm")
 
@@ -57,8 +70,13 @@ if [ -z "$ready" ]; then
 	exit 1
 fi
 
-jit=$(register_runner "$vm-$(date +%Y%m%d%H%M%S)")
-runner_id=$(jq -er '.runner.id // empty' <<<"$jit")
+jit=$(register_runner "$slot")
+runner_id=$(jq -er .runner.id <<<"$jit")
+if [ "$slot" = "$pause_slot" ]; then
+	# rename で置き換え、書きかけの空のファイルを build-golden.sh に読ませない
+	echo "$runner_id" >"$pause_runner_id_file.tmp"
+	mv "$pause_runner_id_file.tmp" "$pause_runner_id_file"
+fi
 log "registered runner $(jq -r .runner.name <<<"$jit") (id $runner_id) on $ip"
 
 # JIT の runner は job を 1 件終えると終了する。

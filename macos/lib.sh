@@ -15,9 +15,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
 
 # runner の VM の元になる tart の VM
 golden=gha-golden
-# build-golden.sh が作り直しの間に止める slot の印。macOS の VM は同時に 2 台までなので、golden image を作る VM の枠を空ける
+# slot と build-golden.sh の状態のファイル (印・ロック・runner の ID) を置く場所
+state_dir=$HOME/Library/Caches/gha-runner
+mkdir -p "$state_dir"
+# build-golden.sh が作り直しの間に止める slot と、その印。macOS の VM は同時に 2 台までなので、golden image を作る VM の枠を空ける
 pause_slot=2
-pause_file=$HOME/Library/Caches/gha-runner/pause-slot-$pause_slot
+pause_file=$state_dir/pause-slot-$pause_slot
+# 止める slot が登録した runner の ID。build-golden.sh が、job を受けていなければ登録を消して slot を終わらせる
+pause_runner_id_file=$state_dir/runner-id-$pause_slot
 # --no-clipboard: host の clipboard を job から読み書きさせない
 tart_run_opts=(--no-graphics --no-clipboard --no-audio --net-softnet)
 # ServerAlive: VM が応答しなくなった ssh を 5 分で切り、launchd の再起動に任せる

@@ -9,13 +9,13 @@ source "$(dirname "$0")/lib.sh"
 image=${1:-$GHA_BASE_IMAGE}
 new=$golden-new
 old=$golden-old
-# 作り直しの間も止めない slot の VM が job を実行できるよう、新しい golden image の分 (10〜15GB) に加えて残す
+# 作り直しの間も止めない slot 1 が job を受ける下限 (30GB) に、同じ image から作り直すときの pull と golden image の分 (15GB) を足す。
+# image を変えたときの pull は local の image と異なる layer の分を書き込み、量が事前に分からないので含めない (README「golden image を作り直す」)
 min_free_gb=45
 
 # 二重に起動すると、互いの VM と slot の印を消し合うので、1 つだけにする。
 # 強制終了で残ったときは、ほかに実行中でないことを確かめてから消す
-lock=$HOME/Library/Caches/gha-runner/build-golden.lock
-mkdir -p "$(dirname "$lock")"
+lock=$state_dir/build-golden.lock
 if ! mkdir "$lock" 2>/dev/null; then
 	echo "another build-golden.sh is running (remove $lock if it is not)" >&2
 	exit 1
@@ -40,24 +40,28 @@ if [ "$free_gb" -lt "$min_free_gb" ]; then
 	exit 1
 fi
 
+runner=$(runner_tarball osx-arm64)
+read -r runner_url runner_sha256 <<<"$runner"
+
+# pull は slot 2 を止めてから行う。image を変えると数十 GB を書き込むので、両方の slot の job と disk を奪い合わせない
 touch "$pause_file"
-echo "waiting for slot $pause_slot to finish its current job"
-while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]; .Name == $vm and .Running)' >/dev/null; do
-	# 印を付ける前に登録した runner は、job が来るまで VM を止めないので、job を実行していない登録を消して終わらせる。
-	# 一覧を取ってから消すまでの間に job が割り当てられると、その job は runner を失って失敗する
-	token=$(installation_token)
-	for id in $(github GET "/orgs/$GHA_ORG/actions/runners?per_page=100" "$token" |
-		jq -r --arg prefix "gha-runner-$pause_slot-" '.runners[] | select((.name | startswith($prefix)) and (.busy | not)) | .id'); do
-		delete_runner "$id" || true
-	done
+echo "waiting for slot $pause_slot to finish its current job and delete VM gha-runner-$pause_slot"
+# slot は VM を clone した後にも印を確かめるので、VM が無くなれば、slot は印を消すまで VM を起動しない。
+# tart list が失敗したときに VM が無いとみなして進まないよう、無いことを確かめられるまで待つ
+until tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'all(.[]; .Name != $vm)' >/dev/null; do
+	# 印を付ける前に登録した runner は、job が来るまで VM を止めないので、job を実行していなければ登録を消して終わらせる。
+	# busy を確かめてから消すまでの間に job が割り当てられると、その job は runner を失って失敗する
+	if id=$(cat "$pause_runner_id_file" 2>/dev/null); then
+		token=$(installation_token)
+		if github GET "/orgs/$GHA_ORG/actions/runners/$id" "$token" | jq -e '.busy | not' >/dev/null; then
+			delete_runner "$id" || true
+		fi
+	fi
 	sleep 30
 done
 
-release=$(curl -fsS --max-time 60 https://api.github.com/repos/actions/runner/releases/latest)
-runner_asset=$(jq '.assets[] | select(.name | test("osx-arm64"))' <<<"$release")
-runner_url=$(jq -r .browser_download_url <<<"$runner_asset")
-runner_sha256=$(jq -r '.digest | sub("^sha256:"; "")' <<<"$runner_asset")
-
+# clone は local の cache に同じ tag の image があれば registry を見ないので、pull で tag が指す image の更新を取り込む
+tart pull "$image"
 tart delete "$new" >/dev/null 2>&1 || true
 tart clone "$image" "$new"
 tart set "$new" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"

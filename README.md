@@ -6,7 +6,7 @@ GitHub Actions の self-hosted runner を、job ごとに使い捨てる環境�
 | --- | --- | --- |
 | [`macos/`](macos/README.md) | Apple silicon の Mac | [tart](https://tart.run/) の macOS の VM |
 | [`ubuntu/`](ubuntu/README.md) | Proxmox VE 上の Ubuntu の VM | [sysbox](https://github.com/nestybox/sysbox) のコンテナ (job ごとに専用の dockerd を持つ) |
-| `common/` | 両方 | 設定の読み込みと、GitHub App での runner の登録・削除。各 host には OS のディレクトリと並べて配る |
+| `common/` | 両方 | 設定の読み込み、GitHub App での runner の登録・削除、最新の runner の tarball の検索。各 host には OS のディレクトリと並べて配る |
 
 セットアップは、下の GitHub App と runner group を用意してから各ディレクトリの README に従います。runner は起動するとすぐ job を受けるので、runner group で使えるリポジトリを先に絞ります。
 

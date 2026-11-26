@@ -15,7 +15,7 @@ flowchart LR
 
 - **slot:** launchd の LaunchAgent が `gha-runner-slot.sh` を繰り返し起動します。1 回の起動で、golden image の複製から VM を作り、GitHub App で JIT (1 回限り) の runner を登録し、job を 1 件実行して VM を消します。
 - **golden image:** [cirruslabs の macOS image](https://github.com/cirruslabs/macos-image-templates) に、runner agent を入れた VM です。job は毎回ここから始まります。job が使うツールは、各リポジトリの workflow が job の中で入れます。
-- **network:** VM は [softnet](https://github.com/openai/softnet) で動き、internet には出られますが、LAN と host には届きません。
+- **network:** VM は [softnet](https://github.com/openai/softnet) で動き、internet には出られますが、private の address (LAN 等) には届きません。host には、VM の default gateway (host の vmnet の address) 宛なら届きます。host ですべての interface を待ち受けるサービス (リモートログインの sshd 等) には job から接続できるので、host のサービスは localhost だけで待ち受けるか、認証を鍵に限ります。
 
 ## 前提
 
@@ -103,9 +103,9 @@ bash を更新するときは、unpin して更新し、許可し直します。
 
 golden image は runner と macOS の image (Xcode を含む) の版を作ったときのまま持ちます。runner は古くなると job の開始時に自分を更新してから動くので遅くなります。macOS の image を新しい Xcode のものにするときと合わせて、`build-golden.sh` を実行します。job が使うツール (mise・gem・Android SDK 等) は golden image に入れず、各リポジトリの workflow が job の中で入れます。
 
-- 作り直しの間、slot 2 は今の job を終えると止まり、終わると再開します。slot 1 は止まりません。job の無い slot 2 の runner は登録を消して止めます。登録の一覧を取ってから消すまでの数秒の間に job が割り当てられると、その job は runner を失って失敗します。
+- 作り直しの間、slot 2 は今の job を終えると止まり、終わると再開します。slot 1 は止まりません。job の無い slot 2 の runner は登録を消して止めます。runner が job を実行していないことを確かめてから消すまでの間に job が割り当てられると、その job は runner を失って失敗します。
 - 同時に 2 つは実行できません。強制終了すると `~/Library/Caches/gha-runner/build-golden.lock` が残るので、ほかに実行中でないことを確かめてから消します。
-- 引数で image を変えられます (例: `build-golden.sh ghcr.io/cirruslabs/macos-golden-gate-xcode:27.3`)。config の `GHA_BASE_IMAGE` も揃えます。
+- 引数で image を変えられます (例: `build-golden.sh ghcr.io/cirruslabs/macos-golden-gate-xcode:27.3`)。config の `GHA_BASE_IMAGE` も揃えます。image を変えると、host にある image と異なる layer の分 (Xcode を含めて数十 GB) を pull するので、`build-golden.sh` が開始時に確かめる空きとは別にその分の空きを用意します。足りないと、pull と slot 1 の job が disk 不足で失敗します。
 
 ### script を更新する
 
