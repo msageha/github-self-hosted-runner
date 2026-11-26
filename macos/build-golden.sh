@@ -9,8 +9,9 @@ source "$(dirname "$0")/lib.sh"
 image=${1:-$GHA_BASE_IMAGE}
 new=$golden-new
 old=$golden-old
-# 作り直しの間も止めない slot の VM が job を実行できるよう、新しい golden image の分 (10〜15GB) に加えて残す
-min_free_gb=45
+# slot 2 を止めるまでの pull と clone の間も両方の slot の VM が job を実行できるよう、
+# 新しい golden image の分 (10〜15GB) に加えて、slot が job を受ける下限 (30GB) の 2 台分を残す
+min_free_gb=75
 
 # 二重に起動すると、互いの VM と slot の印を消し合うので、1 つだけにする。
 # 強制終了で残ったときは、ほかに実行中でないことを確かめてから消す

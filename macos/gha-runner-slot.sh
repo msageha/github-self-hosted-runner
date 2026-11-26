@@ -73,7 +73,9 @@ fi
 jit=$(register_runner "$slot")
 runner_id=$(jq -er .runner.id <<<"$jit")
 if [ "$slot" = "$pause_slot" ]; then
-	echo "$runner_id" >"$pause_runner_id_file"
+	# rename で置き換え、書きかけの空のファイルを build-golden.sh に読ませない
+	echo "$runner_id" >"$pause_runner_id_file.tmp"
+	mv "$pause_runner_id_file.tmp" "$pause_runner_id_file"
 fi
 log "registered runner $(jq -r .runner.name <<<"$jit") (id $runner_id) on $ip"
 
