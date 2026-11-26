@@ -19,7 +19,6 @@
 !/macos/gha-runner-slot.sh
 !/macos/install-launch-agents.sh
 !/macos/lib.sh
-!/macos/provision.sh
 
 !/ubuntu/
 !/ubuntu/Dockerfile

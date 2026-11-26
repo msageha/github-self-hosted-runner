@@ -14,13 +14,13 @@ GitHub Actions の self-hosted runner を、job ごとに使い捨てる環境�
 
 runner は organization に登録します。個人アカウントのリポジトリには使えません。
 
-organization に GitHub App を作ります (Settings → Developer settings → GitHub Apps → New GitHub App)。private key を持つ host は、App に付けたすべての権限の token を作れます。macOS と Ubuntu の両方を使うときは host ごとに App を作り、Ubuntu の App には Contents を付けません。
+organization に GitHub App を作ります (Settings → Developer settings → GitHub Apps → New GitHub App)。macOS と Ubuntu の host で同じ App を使えます。private key を持つ host は App に付けたすべての権限の token を作れるので、権限は runner の登録に要るものだけにします。
 
 | 項目 | 値 |
 | --- | --- |
 | Webhook | Active を外す |
 | Organization permissions | Self-hosted runners: Read and write |
-| Repository permissions | Contents: Read-only (macOS の `build-golden.sh` が対象のリポジトリの設定を読む。Ubuntu の App には付けない) |
+| Repository permissions | なし |
 | Where can this GitHub App be installed? | Only on this account |
 
 作ったら App ID を控え、private key を作って、organization に install します。private key と App ID は、各 host の `~/.config/gha-runner/` に置きます (各 README のセットアップ)。
