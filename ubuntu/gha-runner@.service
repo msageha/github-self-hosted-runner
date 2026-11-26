@@ -1,0 +1,6 @@
+# runner の slot を 1 回動かす。同名の timer が起動する (README「セットアップ」)
+[Unit]
+Description=GitHub Actions runner slot %i
+
+[Service]
+ExecStart=/bin/bash %h/gha-runner/ubuntu/gha-runner-slot.sh %i

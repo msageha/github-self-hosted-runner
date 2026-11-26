@@ -1,0 +1,13 @@
+# slot を、終了のたびに起動し直す。起動の間隔は 30 秒以上空け、すぐ失敗する slot が GitHub API を叩き続けないようにする。
+# Restart=always の RestartSec と違い、30 秒を超えて動いた slot (job を実行した後) は待たずに次を起動する
+[Unit]
+Description=Restart GitHub Actions runner slot %i
+
+[Timer]
+OnActiveSec=1s
+OnUnitActiveSec=30s
+# 既定の 1 分の誤差を許すと、起動が最大 1 分遅れる
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
