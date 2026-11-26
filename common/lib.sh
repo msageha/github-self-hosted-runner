@@ -10,9 +10,6 @@ source "$conf/config"
 : "${GHA_RUNNER_LABELS:?set GHA_RUNNER_LABELS in $conf/config}"
 : "${GHA_RUNNER_GROUP_ID:?set GHA_RUNNER_GROUP_ID in $conf/config}"
 
-# runner の登録と削除に要る、installation token の権限
-runner_permissions='{"organization_self_hosted_runners": "write"}'
-
 # GitHub API を呼ぶ。token は ps で見える curl の引数に出さず、header をファイル記述子で渡す
 # 使い方: github <method> <path> <token> [curl の追加の引数]
 github() {
@@ -25,14 +22,13 @@ github() {
 
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 
-# GitHub App の installation token (有効期限 1 時間) を標準出力に出す。
-# 引数は token に付ける権限 (JSON の object)。App の権限のうち、呼び出し元が使う分だけに絞る。
+# GitHub App の installation token (有効期限 1 時間) を、runner の管理の権限だけに絞って標準出力に出す。
 # $(...) の中では set -e が効かないので、途中の失敗も非 0 の戻り値で返す。
-# 呼び出し元は API の引数に直接埋め込まず、token=$(installation_token ...) と受けて失敗で止まる
+# 呼び出し元は API の引数に直接埋め込まず、token=$(installation_token) と受けて失敗で止まる
 installation_token() {
-	local permissions=$1 body app_id now header payload jwt installation_id
-	# permissions を省いた request は App のすべての権限の token を返すので、body を作れなければ止める
-	body=$(jq -n --argjson permissions "$permissions" '{permissions: $permissions}') || return
+	local app_id now header payload jwt installation_id
+	# permissions を省いた request は App のすべての権限の token を返すので、App に権限を足しても広がらないよう明示する
+	local body='{"permissions": {"organization_self_hosted_runners": "write"}}'
 	app_id=$(cat "$conf/app-id") || return
 	now=$(date +%s)
 	header=$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)
@@ -49,7 +45,7 @@ register_runner() {
 	local name=$1 body token
 	body=$(jq -n --arg name "$name" --argjson labels "$GHA_RUNNER_LABELS" --argjson group "$GHA_RUNNER_GROUP_ID" \
 		'{name: $name, runner_group_id: $group, labels: $labels, work_folder: "_work"}') || return
-	token=$(installation_token "$runner_permissions") || return
+	token=$(installation_token) || return
 	github POST "/orgs/$GHA_ORG/actions/runners/generate-jitconfig" "$token" -d "$body"
 }
 
@@ -59,7 +55,7 @@ register_runner() {
 # 使い方: delete_runner <runner の ID>
 delete_runner() {
 	local id=$1 token status curl_status
-	if ! token=$(installation_token "$runner_permissions"); then
+	if ! token=$(installation_token); then
 		echo "failed to delete runner $id (cannot get an installation token)" >&2
 		return 1
 	fi

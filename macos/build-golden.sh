@@ -11,7 +11,6 @@ new=$golden-new
 old=$golden-old
 # 作り直しの間も止めない slot の VM が job を実行できるよう、新しい golden image の分 (10〜15GB) に加えて残す
 min_free_gb=45
-permissions='{"organization_self_hosted_runners": "write"}'
 
 # 二重に起動すると、互いの VM と slot の印を消し合うので、1 つだけにする。
 # 強制終了で残ったときは、ほかに実行中でないことを確かめてから消す
@@ -46,7 +45,7 @@ echo "waiting for slot $pause_slot to finish its current job"
 while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]; .Name == $vm and .Running)' >/dev/null; do
 	# 印を付ける前に登録した runner は、job が来るまで VM を止めないので、job を実行していない登録を消して終わらせる。
 	# 一覧を取ってから消すまでの間に job が割り当てられると、その job は runner を失って失敗する
-	token=$(installation_token "$runner_permissions")
+	token=$(installation_token)
 	for id in $(github GET "/orgs/$GHA_ORG/actions/runners?per_page=100" "$token" |
 		jq -r --arg prefix "gha-runner-$pause_slot-" '.runners[] | select((.name | startswith($prefix)) and (.busy | not)) | .id'); do
 		delete_runner "$id" || true
