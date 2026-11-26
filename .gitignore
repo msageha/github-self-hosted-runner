@@ -9,13 +9,27 @@
 !/.config/
 !/.config/commitlint.config.mjs
 
-!/runner/
-!/runner/build-golden.sh
-!/runner/config.example
-!/runner/gha-runner-slot.sh
-!/runner/install-launch-agents.sh
-!/runner/lib.sh
-!/runner/provision.sh
+!/common/
+!/common/github-app.sh
+
+!/macos/
+!/macos/README.md
+!/macos/build-golden.sh
+!/macos/config.example
+!/macos/gha-runner-slot.sh
+!/macos/install-launch-agents.sh
+!/macos/lib.sh
+!/macos/provision.sh
+
+!/ubuntu/
+!/ubuntu/Dockerfile
+!/ubuntu/README.md
+!/ubuntu/build-image.sh
+!/ubuntu/config.example
+!/ubuntu/entrypoint.sh
+!/ubuntu/gha-runner-slot.sh
+!/ubuntu/gha-runner@.service
+!/ubuntu/lib.sh
 
 !/.gitignore
 !/.gitattributes
@@ -25,7 +39,7 @@
 !/typos.toml
 
 # 後に書いた行が優先されるので、許可の行はこの節より上に足す。許可したディレクトリの下でも追跡しない。
-# GitHub App の鍵・VM の ssh 鍵・config は host の ~/.config/gha-runner/ に置き、リポジトリには入れない
+# GitHub App の鍵・VM の ssh 鍵・config は runner を動かす host の ~/.config/gha-runner/ に置き、リポジトリには入れない
 .env*
 *.pem
 *.key

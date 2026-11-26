@@ -1,0 +1,12 @@
+# shellcheck shell=bash disable=SC2034
+# ~/.config/gha-runner/config に写して値を書き換える。runner の script が bash で source する (変数は source する側が使う)。
+
+# runner を登録する GitHub の organization (GitHub App をこの organization に install しておく)
+GHA_ORG=your-org
+# runner の label (JSON の配列)。workflow の runs-on はこの部分集合にする
+GHA_RUNNER_LABELS='["self-hosted", "Linux", "X64"]'
+# runner を登録する runner group の ID (Default は 1)
+GHA_RUNNER_GROUP_ID=1
+# job 1 件 (コンテナ 1 つ) が使える CPU 数とメモリ (MB)。slot の数を掛けて VM に収まるようにする
+GHA_JOB_CPU=4
+GHA_JOB_MEMORY_MB=8192

@@ -33,7 +33,7 @@ repos:
         args: [-x, --source-path=SCRIPTDIR]
         # config.example は bash が source する設定で、拡張子が無いので明示する
         types: [text]
-        files: ^runner/(.*\.sh|config\.example)$
+        files: ^(common|macos|ubuntu)/(.*\.sh|config\.example)$
   - repo: https://github.com/crate-ci/typos
     rev: v1.52.2
     hooks:

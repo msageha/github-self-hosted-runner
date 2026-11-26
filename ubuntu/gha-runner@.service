@@ -1,0 +1,11 @@
+# runner の slot。gha-runner@<slot 番号> として user の systemd で動かす (README「セットアップ」)
+[Unit]
+Description=GitHub Actions runner slot %i
+
+[Service]
+ExecStart=/bin/bash %h/gha-runner/gha-runner-slot.sh %i
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target
