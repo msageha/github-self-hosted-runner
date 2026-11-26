@@ -1,6 +1,6 @@
 #!/bin/bash
-# runner の VM の元になる golden image (tart の VM gha-golden) を作り直す。
-# macOS の self-hosted runner を使うリポジトリの mise のツールと gem を、各リポジトリの default branch の版で焼き込む。
+# runner の VM の元になる golden image (tart の VM gha-golden) を、最新の runner と指定の macOS の image で作り直す。
+# job が使うツールは、各リポジトリの workflow が job の中で入れる。
 # 使い方: build-golden.sh [OCI image]  (省略すると config の GHA_BASE_IMAGE)
 set -euo pipefail
 
@@ -11,7 +11,7 @@ new=$golden-new
 old=$golden-old
 # 作り直しの間も止めない slot の VM が job を実行できるよう、新しい golden image の分 (10〜15GB) に加えて残す
 min_free_gb=45
-permissions='{"organization_self_hosted_runners": "write", "contents": "read"}'
+permissions='{"organization_self_hosted_runners": "write"}'
 
 # 二重に起動すると、互いの VM と slot の印を消し合うので、1 つだけにする。
 # 強制終了で残ったときは、ほかに実行中でないことを確かめてから消す
@@ -22,10 +22,7 @@ if ! mkdir "$lock" 2>/dev/null; then
 	exit 1
 fi
 
-# seed は各リポジトリの設定の写しで、焼き込み後は要らないうえ古くなるので、成否に関わらず消す
-seed=$(mktemp -d)
 cleanup() {
-	rm -rf "$seed"
 	tart stop "$new" >/dev/null 2>&1 || true
 	tart delete "$new" >/dev/null 2>&1 || true
 	# 置き換えの途中で止まったら、退避した古い golden image を戻す
@@ -57,44 +54,7 @@ while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]
 	sleep 30
 done
 
-token=$(installation_token "$permissions")
-api() { github GET "$1" "$token"; }
-# パスを URL に埋め込まないよう、中身は tree から得た blob の SHA で取る
-blob() { api "/repos/$GHA_ORG/$1/git/blobs/$2" | jq -r .content | base64 -d; }
-
-page=1
-while :; do
-	repos=$(api "/installation/repositories?per_page=100&page=$page")
-	[ "$(jq '.repositories | length' <<<"$repos")" -gt 0 ] || break
-	# 空のリポジトリ (size 0) には tree が無い
-	for repo in $(jq -r '.repositories[] | select((.archived | not) and .size > 0) | .name' <<<"$repos"); do
-		tree=$(api "/repos/$GHA_ORG/$repo/git/trees/HEAD?recursive=1")
-		if [ "$(jq -r .truncated <<<"$tree")" = true ]; then
-			echo "tree of $repo is truncated; cannot collect its seed" >&2
-			exit 1
-		fi
-		uses_macos=
-		for sha in $(jq -r '.tree[] | select(.type == "blob" and (.path | test("^\\.github/workflows/[^/]+\\.ya?ml$"))) | .sha' <<<"$tree"); do
-			workflow=$(blob "$repo" "$sha")
-			# runs-on は 1 行の配列・複数行の配列・object のどれでも書けるので、label の語が両方あるかで判定する
-			if grep -q 'self-hosted' <<<"$workflow" && grep -q 'macOS' <<<"$workflow"; then
-				uses_macos=1
-				break
-			fi
-		done
-		[ -n "$uses_macos" ] || continue
-		echo "seed: $repo"
-		files=$(jq -r '.tree[] | select(.type == "blob" and (.path | test("(^|/)(\\.?mise\\.toml|mise\\.lock|\\.tool-versions|Gemfile|Gemfile\\.lock)$"))) | select(.path | test("(^|/)(node_modules|vendor)/") | not) | "\(.sha)\t\(.path)"' <<<"$tree")
-		while IFS=$'\t' read -r sha path; do
-			[ -n "$sha" ] || continue
-			mkdir -p "$seed/$repo/$(dirname "$path")"
-			blob "$repo" "$sha" >"$seed/$repo/$path"
-		done <<<"$files"
-	done
-	page=$((page + 1))
-done
-
-release=$(api /repos/actions/runner/releases/latest)
+release=$(curl -fsS --max-time 60 https://api.github.com/repos/actions/runner/releases/latest)
 runner_asset=$(jq '.assets[] | select(.name | test("osx-arm64"))' <<<"$release")
 runner_url=$(jq -r .browser_download_url <<<"$runner_asset")
 runner_sha256=$(jq -r '.digest | sub("^sha256:"; "")' <<<"$runner_asset")
@@ -110,9 +70,14 @@ for _ in $(seq 60); do
 done
 tart exec "$new" sh -c "mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '$(cat "$conf/vm_ed25519.pub")' >>~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
 
-scp -q -r "${ssh_opts[@]}" "$seed" "admin@$ip:seed"
-scp -q "${ssh_opts[@]}" "$(dirname "$0")/provision.sh" "admin@$ip:provision.sh"
-ssh -n "${ssh_opts[@]}" "admin@$ip" bash provision.sh "$runner_url" "$runner_sha256"
+# sync: 直後の tart stop は guest の終了を待ちきれずに VM を止めることがあり、
+# disk に書き出されていない runner のファイルが golden image から欠ける
+ssh -n "${ssh_opts[@]}" "admin@$ip" "mkdir -p ~/actions-runner &&
+	curl -fsSL -o /tmp/actions-runner.tar.gz '$runner_url' &&
+	echo '$runner_sha256  /tmp/actions-runner.tar.gz' | shasum -a 256 -c - &&
+	tar -xzf /tmp/actions-runner.tar.gz -C ~/actions-runner &&
+	rm /tmp/actions-runner.tar.gz &&
+	sync"
 tart stop "$new"
 
 # 古い golden image は新しいものに置き換わってから消す。置き換えの瞬間に clone しようとした slot は失敗するが、

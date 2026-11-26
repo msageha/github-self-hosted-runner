@@ -9,12 +9,12 @@ flowchart LR
     slot -- JIT config --> gh[GitHub]
     vm -- job を 1 件実行 --> gh
     slot -- job の後に削除 --> vm
-    build[build-golden.sh] -- ツールと gem を焼き込む --> golden[golden image]
+    build[build-golden.sh] -- runner を焼き込む --> golden[golden image]
     golden --> slot
 ```
 
 - **slot:** launchd の LaunchAgent が `gha-runner-slot.sh` を繰り返し起動します。1 回の起動で、golden image の複製から VM を作り、GitHub App で JIT (1 回限り) の runner を登録し、job を 1 件実行して VM を消します。
-- **golden image:** [cirruslabs の macOS image](https://github.com/cirruslabs/macos-image-templates) に、runner agent と、対象のリポジトリの mise のツールと gem を焼き込んだ VM です。job は毎回ここから始まるので、ツールのダウンロードを待ちません。
+- **golden image:** [cirruslabs の macOS image](https://github.com/cirruslabs/macos-image-templates) に、runner agent を入れた VM です。job は毎回ここから始まります。job が使うツールは、各リポジトリの workflow が job の中で入れます。
 - **network:** VM は [softnet](https://github.com/openai/softnet) で動き、internet には出られますが、LAN と host には届きません。
 
 ## 前提
@@ -101,11 +101,9 @@ bash を更新するときは、unpin して更新し、許可し直します。
 
 ### golden image を作り直す
 
-対象のリポジトリで mise のツールや gem の版が変わると、golden image に無い版を job が毎回ダウンロードするので遅くなります。そのときは `build-golden.sh` を実行します。
+golden image は runner と macOS の image (Xcode を含む) の版を作ったときのまま持ちます。runner は古くなると job の開始時に自分を更新してから動くので遅くなります。macOS の image を新しい Xcode のものにするときと合わせて、`build-golden.sh` を実行します。job が使うツール (mise・gem・Android SDK 等) は golden image に入れず、各リポジトリの workflow が job の中で入れます。
 
-- 対象は、App を install したリポジトリのうち、`.github/workflows/` のどれかに `self-hosted` と `macOS` の両方の語を含むリポジトリです (`runs-on` の書き方によらず拾うため、語で判定します)。default branch にある `mise.toml`・`.mise.toml`・`mise.lock`・`.tool-versions`・`Gemfile`・`Gemfile.lock` を一時ディレクトリに取り、終了時に消します。
 - 作り直しの間、slot 2 は今の job を終えると止まり、終わると再開します。slot 1 は止まりません。job の無い slot 2 の runner は登録を消して止めます。登録の一覧を取ってから消すまでの数秒の間に job が割り当てられると、その job は runner を失って失敗します。
-- 取った設定に従って、golden image の中で `mise install` (postinstall の hook を含む) と `bundle install` を実行します。golden image はすべての job が共有するので、対象のリポジトリに書き込める人は、ほかのリポジトリの job が動く環境を変えられます。対象のリポジトリの書き込み権限を、runner を使う全リポジトリと同じ範囲の信頼できる人に限ります。
 - 同時に 2 つは実行できません。強制終了すると `~/Library/Caches/gha-runner/build-golden.lock` が残るので、ほかに実行中でないことを確かめてから消します。
 - 引数で image を変えられます (例: `build-golden.sh ghcr.io/cirruslabs/macos-golden-gate-xcode:27.3`)。config の `GHA_BASE_IMAGE` も揃えます。
 
