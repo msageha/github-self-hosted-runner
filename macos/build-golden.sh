@@ -41,23 +41,26 @@ fi
 
 runner=$(runner_tarball osx-arm64)
 read -r runner_url runner_sha256 <<<"$runner"
+# clone は local の cache に同じ tag の image があれば registry を見ないので、tag が指す image の更新を取り込む。
+# VM を起動しない pull は、slot を止める前に済ませる
+tart pull "$image"
 
 touch "$pause_file"
-echo "waiting for slot $pause_slot to finish its current job"
+echo "waiting for slot $pause_slot to finish its current job and delete VM gha-runner-$pause_slot"
 # slot は VM を clone した後にも印を確かめるので、VM が無くなれば、slot は印を消すまで VM を起動しない
 while tart list --format json | jq -e --arg vm "gha-runner-$pause_slot" 'any(.[]; .Name == $vm)' >/dev/null; do
 	# 印を付ける前に登録した runner は、job が来るまで VM を止めないので、job を実行していなければ登録を消して終わらせる。
 	# busy を確かめてから消すまでの間に job が割り当てられると、その job は runner を失って失敗する
-	if id=$(cat "$pause_runner_id_file" 2>/dev/null) && token=$(installation_token) &&
-		github GET "/orgs/$GHA_ORG/actions/runners/$id" "$token" 2>/dev/null | jq -e '.busy | not' >/dev/null; then
-		delete_runner "$id" || true
+	if id=$(cat "$pause_runner_id_file" 2>/dev/null); then
+		token=$(installation_token)
+		if github GET "/orgs/$GHA_ORG/actions/runners/$id" "$token" | jq -e '.busy | not' >/dev/null; then
+			delete_runner "$id" || true
+		fi
 	fi
 	sleep 30
 done
 
 tart delete "$new" >/dev/null 2>&1 || true
-# clone は local の cache に同じ tag の image があれば registry を見ないので、tag が指す image の更新を pull で取り込む
-tart pull "$image"
 tart clone "$image" "$new"
 tart set "$new" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"
 tart run "${tart_run_opts[@]}" "$new" >/dev/null 2>&1 &

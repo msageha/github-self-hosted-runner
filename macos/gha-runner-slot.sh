@@ -15,10 +15,12 @@ runner_id=
 
 log() { echo "$(date '+%F %T') [slot $slot] $*"; }
 
-# build-golden.sh が golden image を作り直している間は、VM を作らずに終わる
+# build-golden.sh が golden image を作り直している間は、VM を消して終わる。
+# build-golden.sh は VM が無くなるのを待つので、launchd が起動し直す間隔を空ける sleep の前に消す
 exit_if_paused() {
 	if [ "$slot" = "$pause_slot" ] && [ -e "$pause_file" ]; then
 		log "paused while the golden image is rebuilt"
+		tart delete "$vm" >/dev/null 2>&1 || true
 		sleep 60
 		exit 0
 	fi
