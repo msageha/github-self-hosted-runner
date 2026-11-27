@@ -6,15 +6,18 @@ Apple silicon の Mac 1 台で、GitHub Actions の macOS の self-hosted runner
 flowchart LR
     launchd["launchd<br/>(slot 1・slot 2)"] --> slot[gha-runner-slot.sh]
     slot -- tart clone --> vm["VM<br/>(golden image の複製)"]
+    slot -- runner を展開 --> vm
     slot -- JIT config --> gh[GitHub]
     vm -- job を 1 件実行 --> gh
     slot -- job の後に削除 --> vm
-    build[build-golden.sh] -- runner を焼き込む --> golden[golden image]
+    build[build-golden.sh] -- macOS の image を複製 --> golden[golden image]
+    build -- 最新を取得 --> tarball[runner の tarball]
     golden --> slot
+    tarball --> slot
 ```
 
-- **slot:** launchd の LaunchAgent が `gha-runner-slot.sh` を繰り返し起動します。1 回の起動で、golden image の複製から VM を作り、GitHub App で JIT (1 回限り) の runner を登録し、job を 1 件実行して VM を消します。
-- **golden image:** [cirruslabs の macOS image](https://github.com/cirruslabs/macos-image-templates) に、runner agent を入れた VM です。job は毎回ここから始まります。job が使うツールは、各リポジトリの workflow が job の中で入れます。
+- **slot:** launchd の LaunchAgent が `gha-runner-slot.sh` を繰り返し起動します。1 回の起動で、golden image の複製から VM を作り、host にある runner の tarball を VM に展開し、GitHub App で JIT (1 回限り) の runner を登録し、job を 1 件実行して VM を消します。host から VM への書き込みは、image に入っている [Tart Guest Agent](https://github.com/cirruslabs/tart-guest-agent) を通す `tart exec` で行います。
+- **golden image:** [cirruslabs の macOS image](https://github.com/cirruslabs/macos-image-templates) を複製しただけの、起動しない VM です。job は毎回ここから始まります。job が使うツールは、各リポジトリの workflow が job の中で入れます。
 - **network:** VM は [softnet](https://github.com/openai/softnet) で動き、internet には出られますが、private の address (LAN 等) には届きません。host には、VM の default gateway (host の vmnet の address) 宛なら届きます。host ですべての interface を待ち受けるサービス (リモートログインの sshd 等) には job から接続できるので、host のサービスは localhost だけで待ち受けるか、認証を鍵に限ります。
 
 ## 前提
@@ -23,7 +26,7 @@ flowchart LR
 | --- | --- |
 | host | Apple silicon の Mac。macOS 26 以降 (softnet の要件) |
 | macOS の image | host の macOS より新しい macOS の image は動かない |
-| VM の数 | Virtualization.framework の上限で、macOS の VM は同時に 2 台まで。slot は 2 つで、golden image を作り直す間は slot 2 を止めて枠を空ける |
+| VM の数 | Virtualization.framework の上限で、macOS の VM は同時に 2 台まで。slot は 2 つ |
 
 ## セットアップ
 
@@ -75,9 +78,9 @@ host で行います。
 
    `GHA_BASE_IMAGE` は host の macOS と同じか古い macOS の image にします。`config.example` の image は macOS 27 なので、macOS 26 の host では書き換えます。
 
-   `vm_ed25519` は host から VM に ssh するための鍵で、`build-golden.sh` が golden image に公開鍵を入れます。
+   `vm_ed25519` は host から VM に ssh するための鍵で、slot が VM を作るたびに公開鍵を入れます。
 
-6. `common/` と `macos/` を host の同じディレクトリ (例: `~/gha-runner`) の下に置き、golden image を作ってから slot を登録します。初回の golden image の作成は、image の pull (Xcode 入りで 80GB 近い) を含めて 1 時間以上かかります。
+6. `common/` と `macos/` を host の同じディレクトリ (例: `~/gha-runner`) の下に置き、golden image と runner の tarball を用意してから slot を登録します。初回は image の pull (Xcode 入りで 80GB 近い) に 1 時間以上かかります。
 
    ```sh
    rsync -a common macos ~/gha-runner/
@@ -101,11 +104,10 @@ bash を更新するときは、unpin して更新し、許可し直します。
 
 ### golden image を作り直す
 
-golden image は runner と macOS の image (Xcode を含む) の版を作ったときのまま持ちます。runner は古くなると job の開始時に自分を更新してから動くので遅くなります。macOS の image を新しい Xcode のものにするときと合わせて、`build-golden.sh` を実行します。job が使うツール (mise・gem・Android SDK 等) は golden image に入れず、各リポジトリの workflow が job の中で入れます。
+golden image と runner の tarball は、`build-golden.sh` を実行したときの版のまま使います。runner は古くなると job の開始時に自分を更新してから動くので遅くなります。runner の新しい版が出たときと、macOS の image を新しい Xcode のものにするときに、`build-golden.sh` を実行します。job が使うツール (mise・gem・Android SDK 等) は golden image に入れず、各リポジトリの workflow が job の中で入れます。
 
-- 作り直しの間、slot 2 は今の job を終えると止まり、終わると再開します。slot 1 は止まりません。job の無い slot 2 の runner は登録を消して止めます。runner が job を実行していないことを確かめてから消すまでの間に job が割り当てられると、その job は runner を失って失敗します。
-- 同時に 2 つは実行できません。強制終了すると `~/Library/Caches/gha-runner/build-golden.lock` が残るので、ほかに実行中でないことを確かめてから消します。
-- 引数で image を変えられます (例: `build-golden.sh ghcr.io/cirruslabs/macos-golden-gate-xcode:27.3`)。config の `GHA_BASE_IMAGE` も揃えます。image を変えると、host にある image と異なる layer の分 (Xcode を含めて数十 GB) を pull するので、`build-golden.sh` が開始時に確かめる空きとは別にその分の空きを用意します。足りないと、pull と slot 1 の job が disk 不足で失敗します。
+- VM を起動しないので、slot は止まりません。置き換えた後に slot が作る VM から、新しい golden image と tarball を使います。golden image と tarball は別々に置き換わり、途中で止まっても、それぞれ前のものか新しいもののどちらかが残ります。
+- 引数で image を変えられます (例: `build-golden.sh ghcr.io/cirruslabs/macos-golden-gate-xcode:27.3`)。config の `GHA_BASE_IMAGE` も揃えます。image を変えると、host にある image と異なる layer の分 (Xcode を含めて数十 GB) を pull するので、slot が job を受ける下限 (空き 30GB) とは別にその分の空きを用意します。足りないと、pull と実行中の job が disk 不足で失敗します。
 
 ### script を更新する
 
@@ -118,6 +120,8 @@ rsync -a common macos ~/gha-runner/
 `install-launch-agents.sh` は実行中の job も止めるので、slot が job を実行していないときに使います。
 
 ### 止める
+
+実行中の job も止まります。次のログインで再び動き出すので、止めたままにするときは `~/Library/LaunchAgents/local.gha-runner.<slot>.plist` も消します。
 
 ```sh
 launchctl bootout "gui/$(id -u)/local.gha-runner.1"

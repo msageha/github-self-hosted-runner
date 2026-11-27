@@ -10,28 +10,25 @@ source "$(dirname "$0")/lib.sh"
 vm=gha-runner-$slot
 # VM 1 台が job 中に書き込む分 (DerivedData・Gradle・simulator) を残す
 min_free_gb=30
+# ServerAlive: VM が応答しなくなった ssh を 5 分で切り、launchd の再起動に任せる
+ssh_opts=(-i "$conf/vm_ed25519" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
+	-o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10)
 
 runner_id=
 
 log() { echo "$(date '+%F %T') [slot $slot] $*"; }
 
-# build-golden.sh が golden image を作り直している間は、VM を消して終わる。
-# build-golden.sh は VM が無くなるのを待つので、launchd が起動し直す間隔を空ける sleep の前に消す
-exit_if_paused() {
-	if [ "$slot" = "$pause_slot" ] && [ -e "$pause_file" ]; then
-		log "paused while the golden image is rebuilt"
-		tart delete "$vm" >/dev/null 2>&1 || true
-		sleep 60
-		exit 0
-	fi
+# tart exec は、応答しない guest agent を待ち続けるので、全体の待ち時間を切る。macOS 26 には timeout(1) が無いので perl の alarm を使う
+# 使い方: vm_exec <秒> <tart exec の引数>...
+vm_exec() {
+	local seconds=$1
+	shift
+	perl -e 'alarm shift; exec @ARGV' "$seconds" tart exec "$@"
 }
 
 cleanup() {
 	tart stop "$vm" >/dev/null 2>&1 || true
 	tart delete "$vm" >/dev/null 2>&1 || true
-	if [ "$slot" = "$pause_slot" ]; then
-		rm -f "$pause_runner_id_file"
-	fi
 	# JIT の runner は job を終えると自分で登録を消すが、job を受ける前に終わると offline のまま残るので、常に消しておく
 	if [ -n "$runner_id" ]; then
 		delete_runner "$runner_id" || true
@@ -43,8 +40,6 @@ trap cleanup EXIT
 tart stop "$vm" >/dev/null 2>&1 || true
 tart delete "$vm" >/dev/null 2>&1 || true
 
-exit_if_paused
-
 free_gb=$(df -g "$HOME" | awk 'NR == 2 {print $4}')
 if [ "$free_gb" -lt "$min_free_gb" ]; then
 	log "free disk ${free_gb}GB is below ${min_free_gb}GB; not accepting a job"
@@ -53,34 +48,33 @@ if [ "$free_gb" -lt "$min_free_gb" ]; then
 fi
 
 tart clone "$golden" "$vm"
-# build-golden.sh は印を付けた後、この VM が無くなるのを待ってから自分の VM を起動する。
-# clone の前の確認だけだと、確認から clone までの間に印が付いたとき、VM が同時に 3 台になる
-exit_if_paused
-tart run "${tart_run_opts[@]}" "$vm" >>"$HOME/Library/Logs/gha-runner-$slot.tart.log" 2>&1 &
-ip=$(tart ip --wait 180 "$vm")
+# golden image は macOS の image の既定の CPU 数とメモリのままなので、VM ごとに config の値にする
+tart set "$vm" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"
+# --no-clipboard: host の clipboard を job から読み書きさせない
+tart run --no-graphics --no-clipboard --no-audio --net-softnet "$vm" >>"$HOME/Library/Logs/gha-runner-$slot.tart.log" 2>&1 &
 
-# もう 1 台が build で CPU を使い切っていると、起動直後の VM の sshd は banner を返すまでに 5 秒以上かかる
+# tart exec は、VM の自動 login の後に起動する guest agent が受ける
 ready=
-for _ in $(seq 20); do
-	ssh "${ssh_opts[@]}" "admin@$ip" true 2>/dev/null && ready=1 && break
+for _ in $(seq 60); do
+	vm_exec 10 "$vm" true 2>/dev/null && ready=1 && break
 	sleep 3
 done
 if [ -z "$ready" ]; then
-	log "ssh to $vm ($ip) did not become ready"
+	log "guest agent in $vm did not become ready"
 	exit 1
 fi
+vm_exec 30 -i "$vm" sh -c 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >>~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' \
+	<"$conf/vm_ed25519.pub"
+# image に入っている ~/actions-runner (版の違う runner) と混ぜないよう、別のディレクトリに展開する
+vm_exec 300 -i "$vm" sh -c 'mkdir ~/gha-runner && tar -xzf - -C ~/gha-runner' <"$runner_tarball_file"
+ip=$(tart ip --wait 180 "$vm")
 
 jit=$(register_runner "$slot")
 runner_id=$(jq -er .runner.id <<<"$jit")
-if [ "$slot" = "$pause_slot" ]; then
-	# rename で置き換え、書きかけの空のファイルを build-golden.sh に読ませない
-	echo "$runner_id" >"$pause_runner_id_file.tmp"
-	mv "$pause_runner_id_file.tmp" "$pause_runner_id_file"
-fi
 log "registered runner $(jq -r .runner.name <<<"$jit") (id $runner_id) on $ip"
 
 # JIT の runner は job を 1 件終えると終了する。
 # config は VM の中の shell で展開する (host のコマンドラインに出さず stdin で渡す) ので single quote にする
 # shellcheck disable=SC2016
-jq -r .encoded_jit_config <<<"$jit" | ssh "${ssh_opts[@]}" "admin@$ip" 'read -r config && cd ~/actions-runner && ./run.sh --jitconfig "$config"'
+jq -r .encoded_jit_config <<<"$jit" | ssh "${ssh_opts[@]}" "admin@$ip" 'read -r config && cd ~/gha-runner && ./run.sh --jitconfig "$config"'
 log "runner exited"
