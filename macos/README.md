@@ -6,8 +6,8 @@ Apple silicon の Mac 1 台で、GitHub Actions の macOS の self-hosted runner
 flowchart LR
     launchd["launchd<br/>(slot 1・slot 2)"] --> slot[gha-runner-slot.sh]
     slot -- tart clone --> vm["VM<br/>(golden image の複製)"]
-    slot -- runner を展開 --> vm
-    slot -- JIT config --> gh[GitHub]
+    slot -- runner を展開し JIT config を渡す --> vm
+    slot -- JIT の runner を登録 --> gh[GitHub]
     vm -- job を 1 件実行 --> gh
     slot -- job の後に削除 --> vm
     build[build-golden.sh] -- macOS の image を複製 --> golden[golden image]
@@ -18,7 +18,7 @@ flowchart LR
 
 - **slot:** launchd の LaunchAgent が `gha-runner-slot.sh` を繰り返し起動します。1 回の起動で、golden image の複製から VM を作り、host にある runner の tarball を VM に展開し、GitHub App で JIT (1 回限り) の runner を登録し、job を 1 件実行して VM を消します。ssh の公開鍵は、image に入っている [Tart Guest Agent](https://github.com/cirruslabs/tart-guest-agent) を通す `tart exec` で VM に入れ、runner の展開と job の実行は ssh で行います。
 - **golden image:** [cirruslabs の macOS image](https://github.com/cirruslabs/macos-image-templates) を複製しただけの、起動しない VM です。job は毎回ここから始まります。job が使うツールは、各リポジトリの workflow が job の中で入れます。
-- **network:** VM は [softnet](https://github.com/openai/softnet) で動き、internet には出られますが、private の address (LAN 等) には届きません。host には、VM の default gateway (host の vmnet の address) 宛なら届きます。host ですべての interface を待ち受けるサービス (リモートログインの sshd 等) には job から接続できるので、host のサービスは localhost だけで待ち受けるか、認証を鍵に限ります。
+- **network:** VM は [softnet](https://github.com/openai/softnet) で動き、internet には出られますが、private の address (LAN 等) には届きません。host には、VM の default gateway (host の vmnet の address) 宛なら届きます。host ですべての interface を待ち受けるサービス (リモートログインの sshd 等) には job から接続できるので、host のサービスは localhost だけで待ち受けるか、認証を鍵に限ります。router のポート転送で LAN のサービスを公開しているなら、VM は global の IP 宛 (softnet は通す) から NAT reflection で LAN に届くので、router で host (VM の通信は host の IP から出ます) を NAT reflection の対象から外します。
 
 ## 前提
 

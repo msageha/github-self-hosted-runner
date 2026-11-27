@@ -5,8 +5,8 @@ Proxmox VE 上の Ubuntu の VM 1 台で、GitHub Actions の Linux の self-hos
 ```mermaid
 flowchart LR
     systemd["systemd --user<br/>(gha-runner@1・@2 …)"] --> slot[gha-runner-slot.sh]
-    slot -- JIT config --> gh[GitHub]
-    slot -- docker run --runtime=sysbox-runc --> ctr["コンテナ<br/>(runner + 専用の dockerd)"]
+    slot -- JIT の runner を登録 --> gh[GitHub]
+    slot -->|"docker run --runtime=sysbox-runc<br/>(JIT config を stdin で渡す)"| ctr["コンテナ<br/>(runner + 専用の dockerd)"]
     ctr -- job を 1 件実行 --> gh
     slot -- job の後に削除 --> ctr
     build[build-image.sh] -- runner を焼き込む --> image[gha-runner image]
