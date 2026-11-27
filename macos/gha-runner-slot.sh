@@ -50,6 +50,8 @@ tart clone "$golden" "$vm"
 # golden image は macOS の image の既定の CPU 数とメモリのままなので、VM ごとに config の値にする
 tart set "$vm" --cpu "$GHA_VM_CPU" --memory "$GHA_VM_MEMORY_MB"
 tart_log=$HOME/Library/Logs/gha-runner-$slot.tart.log
+# tart のログは実行をまたいで追記するので、この実行の出力の始まりを記す
+log "tart run $vm" >>"$tart_log"
 # --no-clipboard: host の clipboard を job から読み書きさせない
 tart run --no-graphics --no-clipboard --no-audio --net-softnet "$vm" >>"$tart_log" 2>&1 &
 tart_pid=$!
@@ -57,12 +59,12 @@ tart_pid=$!
 # tart exec は、VM の自動 login の後に起動する guest agent が受ける
 ready=
 for _ in $(seq 60); do
+	with_timeout 10 tart exec "$vm" true 2>/dev/null && ready=1 && break
 	# VM が起動できなかったとき (softnet の sudo の不備・VM の台数の上限等) に、guest agent を待ち続けない
 	if ! kill -0 "$tart_pid" 2>/dev/null; then
 		log "tart run exited; see $tart_log"
 		exit 1
 	fi
-	with_timeout 10 tart exec "$vm" true 2>/dev/null && ready=1 && break
 	sleep 3
 done
 if [ -z "$ready" ]; then
