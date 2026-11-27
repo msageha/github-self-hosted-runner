@@ -17,6 +17,8 @@ repos:
       - id: check-json
       - id: check-toml
       - id: check-added-large-files
+        # 既定は staged で追加したファイルだけを見て、CI の --all-files では何も検査しない
+        args: [--enforce-all]
       - id: check-case-conflict
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable

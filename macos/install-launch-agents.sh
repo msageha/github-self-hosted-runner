@@ -33,13 +33,14 @@ for slot in 1 2; do
 		<key>PATH</key>
 		<string>/usr/bin:/bin:/usr/sbin:/sbin</string>
 	</dict>
-	<key>RunAtLoad</key>
-	<true/>
 	<key>KeepAlive</key>
 	<true/>
 	<key>ThrottleInterval</key>
 	<integer>30</integer>
-	<!-- 既定の Background だと VM の CPU と I/O が絞られる -->
+	<!-- 停止の SIGTERM の後、slot の cleanup (VM の停止と runner の登録の削除) を待つ。macOS 27.2 の launchd は、既定が 5 秒で、60 秒より長い値を 60 秒にする -->
+	<key>ExitTimeOut</key>
+	<integer>60</integer>
+	<!-- 省くと VM の CPU と I/O が絞られる -->
 	<key>ProcessType</key>
 	<string>Interactive</string>
 	<key>StandardOutPath</key>
@@ -54,7 +55,8 @@ done
 
 for slot in 1 2; do
 	label=local.gha-runner.$slot
-	launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+	# --wait: 止めた slot の cleanup が、bootstrap した slot の同じ名前の VM を消さないよう、終わるまで待つ
+	launchctl bootout --wait "gui/$(id -u)/$label" 2>/dev/null || true
 	cp "$staging/$label.plist" "$agents/$label.plist"
 	launchctl bootstrap "gui/$(id -u)" "$agents/$label.plist"
 	echo "loaded $label"

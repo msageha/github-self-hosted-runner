@@ -28,7 +28,8 @@ trap cleanup EXIT
 docker rm -f "$container" >/dev/null 2>&1 || true
 docker network inspect "$network" >/dev/null 2>&1 || docker network create "$network" >/dev/null
 
-# コンテナの書き込みは /var/lib/docker に、中の Docker の image は /var/lib/sysbox に入る。どちらも既定では root の filesystem
+# コンテナの書き込みは /var/lib/containerd (Docker の containerd image store) に、ログは /var/lib/docker に、
+# 中の Docker の image は /var/lib/sysbox に入る。どれも既定では root の filesystem
 free_gb=$(df -BG --output=avail /var/lib | awk 'NR == 2 {print int($1)}')
 if [ "$free_gb" -lt "$min_free_gb" ]; then
 	echo "free disk ${free_gb}GB is below ${min_free_gb}GB; not accepting a job"

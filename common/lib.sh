@@ -46,7 +46,7 @@ register_runner() {
 	local name body token
 	name=$(hostname -s)-$1-$(date +%Y%m%d%H%M%S)
 	body=$(jq -n --arg name "$name" --argjson labels "$GHA_RUNNER_LABELS" --argjson group "$GHA_RUNNER_GROUP_ID" \
-		'{name: $name, runner_group_id: $group, labels: $labels, work_folder: "_work"}') || return
+		'{name: $name, runner_group_id: $group, labels: $labels}') || return
 	token=$(installation_token) || return
 	github POST "/orgs/$GHA_ORG/actions/runners/generate-jitconfig" "$token" -d "$body"
 }
