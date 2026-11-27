@@ -30,4 +30,6 @@ jobs:
         run: pipx run prek==0.5.10 run --all-files --skip no-commit-to-branch
 
       - name: Scan the whole history for secrets
+        # 前の step の失敗で、secret の検出結果を隠さない
+        if: ${{ !cancelled() }}
         run: pipx run prek==0.5.10 run --hook-stage manual gitleaks-history --all-files
