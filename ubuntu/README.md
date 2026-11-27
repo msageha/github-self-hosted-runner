@@ -210,7 +210,7 @@ job が動く境界は VM の kernel です。kernel の更新は再起動で効
 ### 性能とディスク
 
 - job のコンテナの dockerd は毎回空から始まるので、job が使う Docker の image は毎回 pull します。
-- 空きが 20GB を切ると、slot は新しい job を受けません。job が書いた分 (`/var/lib/docker` と `/var/lib/sysbox`) は job が終われば戻ります。job ごとのディスクの上限は無いので、1 つの job が VM のディスクを埋めると、同時に動くほかの job も書き込めずに失敗します。
+- 空きが 20GB を切ると、slot は新しい job を受けません。job が書いた分 (`/var/lib/containerd`・`/var/lib/docker`・`/var/lib/sysbox`) は job が終われば戻ります。job ごとのディスクの上限は無いので、1 つの job が VM のディスクを埋めると、同時に動くほかの job も書き込めずに失敗します。
 
 ## 隔離の範囲
 
