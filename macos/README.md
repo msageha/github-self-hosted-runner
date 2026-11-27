@@ -16,7 +16,7 @@ flowchart LR
     tarball --> slot
 ```
 
-- **slot:** launchd の LaunchAgent が `gha-runner-slot.sh` を繰り返し起動します。1 回の起動で、golden image の複製から VM を作り、host にある runner の tarball を VM に展開し、GitHub App で JIT (1 回限り) の runner を登録し、job を 1 件実行して VM を消します。host から VM への書き込みは、image に入っている [Tart Guest Agent](https://github.com/cirruslabs/tart-guest-agent) を通す `tart exec` で行います。
+- **slot:** launchd の LaunchAgent が `gha-runner-slot.sh` を繰り返し起動します。1 回の起動で、golden image の複製から VM を作り、host にある runner の tarball を VM に展開し、GitHub App で JIT (1 回限り) の runner を登録し、job を 1 件実行して VM を消します。ssh の公開鍵は、image に入っている [Tart Guest Agent](https://github.com/cirruslabs/tart-guest-agent) を通す `tart exec` で VM に入れ、runner の展開と job の実行は ssh で行います。
 - **golden image:** [cirruslabs の macOS image](https://github.com/cirruslabs/macos-image-templates) を複製しただけの、起動しない VM です。job は毎回ここから始まります。job が使うツールは、各リポジトリの workflow が job の中で入れます。
 - **network:** VM は [softnet](https://github.com/openai/softnet) で動き、internet には出られますが、private の address (LAN 等) には届きません。host には、VM の default gateway (host の vmnet の address) 宛なら届きます。host ですべての interface を待ち受けるサービス (リモートログインの sshd 等) には job から接続できるので、host のサービスは localhost だけで待ち受けるか、認証を鍵に限ります。
 

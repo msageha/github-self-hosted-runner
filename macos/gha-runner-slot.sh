@@ -18,12 +18,11 @@ runner_id=
 
 log() { echo "$(date '+%F %T') [slot $slot] $*"; }
 
-# tart exec は、応答しない guest agent を待ち続けるので、全体の待ち時間を切る。macOS 26 には timeout(1) が無いので perl の alarm を使う
-# 使い方: vm_exec <秒> <tart exec の引数>...
-vm_exec() {
-	local seconds=$1
-	shift
-	perl -e 'alarm shift; exec @ARGV' "$seconds" tart exec "$@"
+# tart exec は応答しない guest agent を、ssh は応答したまま止まった VM のコマンドを待ち続けるので、全体の待ち時間を切る。
+# macOS 26 には timeout(1) が無いので perl の alarm を使う
+# 使い方: with_timeout <秒> <コマンド>...
+with_timeout() {
+	perl -e 'alarm shift; exec @ARGV or die "exec $ARGV[0]: $!\n"' "$@"
 }
 
 cleanup() {
@@ -56,24 +55,26 @@ tart run --no-graphics --no-clipboard --no-audio --net-softnet "$vm" >>"$HOME/Li
 # tart exec は、VM の自動 login の後に起動する guest agent が受ける
 ready=
 for _ in $(seq 60); do
-	vm_exec 10 "$vm" true 2>/dev/null && ready=1 && break
+	with_timeout 10 tart exec "$vm" true 2>/dev/null && ready=1 && break
 	sleep 3
 done
 if [ -z "$ready" ]; then
 	log "guest agent in $vm did not become ready"
 	exit 1
 fi
-vm_exec 30 -i "$vm" sh -c 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >>~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' \
+with_timeout 30 tart exec -i "$vm" sh -c 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >>~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' \
 	<"$conf/vm_ed25519.pub"
-# image に入っている ~/actions-runner (版の違う runner) と混ぜないよう、別のディレクトリに展開する
-vm_exec 300 -i "$vm" sh -c 'mkdir ~/gha-runner && tar -xzf - -C ~/gha-runner' <"$runner_tarball_file"
 ip=$(tart ip --wait 180 "$vm")
+# tart exec (2.42.0) は通常ファイルの stdin を送る前にすべてメモリに読むので、tarball は ssh で送る。
+# image に入っている ~/actions-runner (版の違う runner) と混ぜないよう、別のディレクトリに展開する
+with_timeout 300 ssh "${ssh_opts[@]}" "admin@$ip" 'mkdir ~/gha-runner && tar -xzf - -C ~/gha-runner' <"$runner_tarball_file"
 
 jit=$(register_runner "$slot")
 runner_id=$(jq -er .runner.id <<<"$jit")
 log "registered runner $(jq -r .runner.name <<<"$jit") (id $runner_id) on $ip"
 
-# JIT の runner は job を 1 件終えると終了する。
+# JIT の runner は job を 1 件終えると終了する。時間の上限を決められない job は、応答しなくなった VM を
+# ServerAlive で検出できる ssh で動かす (tart exec は待ち続ける)。
 # config は VM の中の shell で展開する (host のコマンドラインに出さず stdin で渡す) ので single quote にする
 # shellcheck disable=SC2016
 jq -r .encoded_jit_config <<<"$jit" | ssh "${ssh_opts[@]}" "admin@$ip" 'read -r config && cd ~/gha-runner && ./run.sh --jitconfig "$config"'
