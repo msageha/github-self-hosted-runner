@@ -6,10 +6,13 @@ set -euo pipefail
 read -r config
 
 sudo sh -c 'dockerd >/var/log/dockerd.log 2>&1' &
+dockerd_pid=$!
 # timeout: socket を開いた後に応答しない dockerd を待ち続けない
 ready=
 for _ in $(seq 30); do
 	timeout 5 docker info >/dev/null 2>&1 && ready=1 && break
+	# dockerd が起動できずに終わったら、docker info を試し続けずにログを出す
+	kill -0 "$dockerd_pid" 2>/dev/null || break
 	sleep 1
 done
 if [ -z "$ready" ]; then
