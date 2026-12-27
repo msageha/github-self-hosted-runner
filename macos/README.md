@@ -22,11 +22,11 @@ flowchart LR
 
 ## 前提
 
-| 項目 | 内容 |
-| --- | --- |
-| host | Apple silicon の Mac。macOS 26 以降 (softnet の要件) |
-| macOS の image | host の macOS より新しい macOS の image は動かない |
-| VM の数 | Virtualization.framework の上限で、macOS の VM は同時に 2 台まで。slot は 2 つ |
+| 項目           | 内容                                                                           |
+| -------------- | ------------------------------------------------------------------------------ |
+| host           | Apple silicon の Mac。macOS 26 以降 (softnet の要件)                           |
+| macOS の image | host の macOS より新しい macOS の image は動かない                             |
+| VM の数        | Virtualization.framework の上限で、macOS の VM は同時に 2 台まで。slot は 2 つ |
 
 ## セットアップ
 
@@ -53,13 +53,13 @@ host で行います。
 
 3. host を無人で動かし続ける設定にします。
 
-   | 設定 | 理由 |
-   | --- | --- |
-   | 自動ログイン (システム設定 → ユーザとグループ) | Virtualization.framework は VM の起動に、ロックの解除された login keychain を要する ([tart FAQ](https://tart.run/faq/))。停電などで再起動しても、LaunchAgent が GUI session で動き出す |
-   | `sudo pmset -a sleep 0 disksleep 0 standby 0 powernap 0 hibernatemode 0` | job の途中で眠らない |
-   | macOS の自動アップデートを切る (システム設定 → ソフトウェアアップデート) | job の途中で再起動しない。tart の動作も OS の版で変わる |
-   | `sudo mdutil -a -i off` (任意) | Spotlight が VM のディスクを索引して VM と I/O を取り合わない |
-   | 充電上限 (MacBook のとき、システム設定 → バッテリー) | 常に AC につないだままのバッテリーの劣化を抑える |
+   | 設定                                                                     | 理由                                                                                                                                                                                   |
+   | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | 自動ログイン (システム設定 → ユーザとグループ)                           | Virtualization.framework は VM の起動に、ロックの解除された login keychain を要する ([tart FAQ](https://tart.run/faq/))。停電などで再起動しても、LaunchAgent が GUI session で動き出す |
+   | `sudo pmset -a sleep 0 disksleep 0 standby 0 powernap 0 hibernatemode 0` | job の途中で眠らない                                                                                                                                                                   |
+   | macOS の自動アップデートを切る (システム設定 → ソフトウェアアップデート) | job の途中で再起動しない。tart の動作も OS の版で変わる                                                                                                                                |
+   | `sudo mdutil -a -i off` (任意)                                           | Spotlight が VM のディスクを索引して VM と I/O を取り合わない                                                                                                                          |
+   | 充電上限 (MacBook のとき、システム設定 → バッテリー)                     | 常に AC につないだままのバッテリーの劣化を抑える                                                                                                                                       |
 
    自動ログインには FileVault を切る必要があります。そのぶん、本体を盗まれるとディスクを読まれます。
 
@@ -130,10 +130,10 @@ launchctl bootout "gui/$(id -u)/local.gha-runner.2"
 
 ### ログ
 
-| ファイル | 内容 |
-| --- | --- |
-| `~/Library/Logs/gha-runner-<slot>.log` | slot の起動・runner の登録・job の実行 |
-| `~/Library/Logs/gha-runner-<slot>.tart.log` | VM (tart run) の出力 |
+| ファイル                                    | 内容                                   |
+| ------------------------------------------- | -------------------------------------- |
+| `~/Library/Logs/gha-runner-<slot>.log`      | slot の起動・runner の登録・job の実行 |
+| `~/Library/Logs/gha-runner-<slot>.tart.log` | VM (tart run) の出力                   |
 
 ### 性能とディスク
 

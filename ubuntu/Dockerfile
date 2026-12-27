@@ -4,6 +4,8 @@
 # 26.04 には libxml2.so.2 (swiftlint が使う) が無いなど、新しい版の base image では動かないものがある
 FROM ubuntu:24.04
 
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 ARG RUNNER_URL
 ARG RUNNER_SHA256
 

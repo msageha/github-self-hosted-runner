@@ -2,7 +2,8 @@ name: PR Title
 
 on:
   # squash merge の commit title は PR タイトルになるので、タイトルの変更 (edited) でも検査し直す。
-  # closed は、merge の後も走り続ける run を concurrency で cancel するためだけに受け、job は skip する
+  # required check は head の commit ごとに付くので、push (synchronize) でも検査する。
+  # closed は、merge の後も runner を待ち続ける run を concurrency で cancel するためだけに受け、job は skip する
   pull_request:
     types: [opened, edited, synchronize, reopened, closed]
 
@@ -17,11 +18,14 @@ concurrency:
   group: ${{ github.workflow }}-caller-${{ (github.event.action == 'edited' || (github.event.action == 'closed' && !github.event.pull_request.merged)) && github.run_id || github.event.pull_request.number }}
   cancel-in-progress: ${{ github.event.action == 'synchronize' || (github.event.action == 'closed' && github.event.pull_request.merged) }}
 
+# job の name は required status check の名前 "<この job の name> / <本体の job の name>" になる。
+# 変えるときは ruleset と .github/jactionlint.yaml の required-checks も揃える
 jobs:
-  # commitlint の hook は commit-msg stage だけで動き、CI の prek job では実行されない。
-  # Renovate が上げた commitlint と Node.js が動くことも、この job が確かめる
   pr-title:
     name: pr-title
+    # skip するのは check が要らない closed だけで、本文だけの編集 (edited) でも skip しない。reusable workflow を呼ぶ job を
+    # skip すると check は "pr-title" の名前で残り、ruleset は同じ commit の最新の run に required check の "pr-title / pr-title" が
+    # 無いとして merge を止める
     if: ${{ github.event.action != 'closed' }}
     permissions:
       contents: read

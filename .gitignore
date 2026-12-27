@@ -4,12 +4,17 @@
 # git は無視したディレクトリの中を見ないので、ディレクトリの行だけでは中のファイルが追跡されない
 !/.github/
 !/.github/**/
+!/.github/CODEOWNERS
+!/.github/jactionlint.yaml
 !/.github/renovate.json
 !/.github/workflows/ci.yaml
+!/.github/workflows/claude-sweep.yaml
+!/.github/workflows/claude.yaml
 !/.github/workflows/pr-title.yaml
 
 !/.config/
 !/.config/commitlint.config.mjs
+!/.config/dprint.json
 
 !/common/
 !/common/lib.sh
@@ -36,6 +41,7 @@
 !/.gitignore
 !/.gitattributes
 !/.editorconfig
+!/.hadolint.yaml
 !/.pre-commit-config.yaml
 !/README.md
 !/LICENSE
