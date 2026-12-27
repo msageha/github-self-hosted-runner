@@ -31,23 +31,24 @@ organization の runner group の設定 (Settings → Actions → Runner groups)
 
 ## 開発
 
-commit 時の検査は [prek](https://prek.j178.dev/) で動かします。hook のツールは `.pre-commit-config.yaml` の各 repo の `rev` で版を固定し、prek が隔離環境に入れます。
+[mise](https://mise.jdx.dev/) を入れて、リポジトリのルートで次を実行します。commit 時の検査に使うツールと、検査を実行する git hook ([prek](https://prek.j178.dev/)) が入ります。
 
 ```sh
-brew install prek
-prek install
+mise trust && mise install
 ```
 
 | hook | 内容 |
 | --- | --- |
-| pre-commit-hooks | 行末の空白・末尾の改行・YAML / JSON / TOML の構文・shebang 等。main を checkout したままの commit を止める |
+| prek に組み込みの hook | 行末の空白・末尾の改行・YAML / JSON / TOML の構文・shebang 等。main を checkout したままの commit を止める |
 | shellcheck | `common/`・`macos/`・`ubuntu/` の script と `config.example` |
 | typos | 英単語の typo |
 | zizmor | workflow のセキュリティ監査 |
 | gitleaks | staged の差分の secret |
 | commitlint (`commit-msg`) | commit message が [Conventional Commits](https://www.conventionalcommits.org/) か |
 
-CI (`.github/workflows/ci.yaml`) は、PR ごとに commit message と `no-commit-to-branch` を除く hook を全ファイルに実行し、gitleaks で全履歴の secret を検出します (commit 時の gitleaks は staged の差分しか見ないため)。
+commit せずに全ファイルを検査するには `mise run pre-commit` を実行します (commit message と `no-commit-to-branch` を除く)。CI (`.github/workflows/ci.yaml`) は PR ごとに同じ検査を実行し、gitleaks で全履歴の secret も検出します (commit 時の gitleaks は staged の差分しか見ないため)。
+
+ツールの版は `mise.toml` (commitlint は `.pre-commit-config.yaml`) で固定し、手元と CI で揃えます。
 
 ## ライセンス
 

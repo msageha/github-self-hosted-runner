@@ -22,14 +22,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # gitleaks-history が全履歴を検査する
+          # gitleaks が全履歴を検査する
           fetch-depth: 0
 
-      # commit 時と同じ hook を全ファイルに実行する。no-commit-to-branch は検証ではないので外す
-      - name: Run prek
-        run: pipx run prek==0.5.10 run --all-files --skip no-commit-to-branch
+      # mise.lock があると --locked で install するので、mise.toml と食い違えばここで失敗する
+      - name: Install mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # renovate: depName=jdx/mise
+          version: 2026.12.14
 
+      - name: Run prek
+        run: mise run pre-commit
+
+      # gitleaks の hook は staged の差分だけを見るので、CI では全履歴を検査する
       - name: Scan the whole history for secrets
         # 前の step の失敗で、secret の検出結果を隠さない
         if: ${{ !cancelled() }}
-        run: pipx run prek==0.5.10 run --hook-stage manual gitleaks-history --all-files
+        run: mise exec gitleaks -- gitleaks git --redact --verbose
