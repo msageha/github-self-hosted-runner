@@ -11,7 +11,7 @@ typos = "1.53.0"
 zizmor = "1.33.1"
 # arbitre は PATH の shellcheck で run: を検査するため、ローカルと CI で揃えて pin する。shellcheck hook も使う
 shellcheck = "0.12.0"
-hadolint = "2.16.1"
+hadolint = "2.17.0"
 # claude-sweep の reusable workflow が使う
 gh = "2.108.0"
 

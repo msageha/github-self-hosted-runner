@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>msageha/.github:renovate-preset#v1.0.1"],
+  "extends": ["github>msageha/.github:renovate-preset#v1.1.4"],
   "dockerfile": {
     "description": "ubuntu/Dockerfile の base image は、配布済みのバイナリが動くかを確かめてから手で上げる (CI は image を build しない)",
     "enabled": false
