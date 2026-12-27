@@ -36,6 +36,7 @@
 !/.editorconfig
 !/.pre-commit-config.yaml
 !/README.md
+!/LICENSE
 !/typos.toml
 
 # 後に書いた行が優先されるので、許可の行はこの節より上に足す。許可したディレクトリの下でも追跡しない。

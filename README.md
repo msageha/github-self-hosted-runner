@@ -48,3 +48,9 @@ prek install
 | commitlint (`commit-msg`) | commit message が [Conventional Commits](https://www.conventionalcommits.org/) か |
 
 CI (`.github/workflows/ci.yaml`) は、PR ごとに commit message と `no-commit-to-branch` を除く hook を全ファイルに実行し、gitleaks で全履歴の secret を検出します (commit 時の gitleaks は staged の差分しか見ないため)。
+
+## ライセンス
+
+Copyright (C) 2026 Mizuki Sango (msageha)
+
+[AGPL-3.0-only](LICENSE) で公開しています。配布するときや、改変版をネットワーク越しに使わせるときは、著作権表示を残し、その相手にソースコードを同じライセンスで提供する必要があります。
