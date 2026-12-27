@@ -6,6 +6,7 @@
 !/.github/**/
 !/.github/renovate.json
 !/.github/workflows/ci.yaml
+!/.github/workflows/pr-title.yaml
 
 !/.config/
 !/.config/commitlint.config.mjs

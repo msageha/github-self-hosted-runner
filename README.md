@@ -46,9 +46,9 @@ mise trust && mise install
 | gitleaks | staged の差分の secret |
 | commitlint (`commit-msg`) | commit message が [Conventional Commits](https://www.conventionalcommits.org/) か |
 
-commit せずに全ファイルを検査するには `mise run pre-commit` を実行します (commit message と `no-commit-to-branch` を除く)。CI (`.github/workflows/ci.yaml`) は PR ごとに同じ検査を実行し、gitleaks で全履歴の secret も検出します (commit 時の gitleaks は staged の差分しか見ないため)。
+commit せずに全ファイルを検査するには `mise run pre-commit` を実行します (commit message と `no-commit-to-branch` を除く)。CI は PR ごとに同じ検査を実行します。加えて、gitleaks で全履歴の secret を検出し (commit 時の gitleaks は staged の差分しか見ないため)、squash merge の commit title になる PR の題を commitlint で検査します。
 
-ツールの版は `mise.toml` (commitlint は `.pre-commit-config.yaml`) で固定し、手元と CI で揃えます。
+ツールの版は `mise.toml` で固定し、手元と CI で揃えます。commitlint の版だけは `.pre-commit-config.yaml` で固定し、最初の commit のときに prek が入れます。
 
 ## ライセンス
 
