@@ -48,7 +48,7 @@ mise trust && mise install
 
 commit せずに全ファイルを検査するには `mise run pre-commit` を実行します (commit message と `no-commit-to-branch` を除く)。CI は PR ごとに同じ検査を実行します。加えて、gitleaks で全履歴の secret を検出し (commit 時の gitleaks は staged の差分しか見ないため)、squash merge の commit title になる PR の題を commitlint で検査します。
 
-ツールの版は `mise.toml` で固定し、手元と CI で揃えます。commitlint の版だけは `.pre-commit-config.yaml` で固定し、最初の commit のときに prek が入れます。
+ツールの版は `mise.toml` で固定し、手元と CI で揃えます。commitlint と、それを動かす Node.js の版だけは `.pre-commit-config.yaml` で固定し、最初に使うときに prek が入れます。
 
 ## ライセンス
 
