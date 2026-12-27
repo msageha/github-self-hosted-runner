@@ -1,4 +1,3 @@
-# prek (https://prek.j178.dev/) で動かす。hook のツールは各 repo の rev で版を固定し、prek が隔離環境に入れる
 # commitlint を commit-msg stage で動かすため、commit-msg hook も導入する
 default_install_hook_types:
   - pre-commit
@@ -8,14 +7,20 @@ default_stages:
   - pre-commit
 
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+  # pre-commit/pre-commit-hooks の repo を使うと、prek は hook の Python 依存 (ruamel.yaml 等) を、版の固定も公開からの猶予もなく
+  # 環境を作るたびに解決する。prek 本体に組み込まれた同じ id の実装を使い、版は mise.toml の prek で固定する
+  - repo: builtin
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-json
       - id: check-toml
+      # mise.lock は拡張子が無く TOML と判定されないので、別に検査する
+      - id: check-toml
+        name: check toml (mise.lock)
+        types: [text]
+        files: ^mise\.lock$
       - id: check-added-large-files
         # 既定は staged で追加したファイルだけを見て、CI の --all-files では何も検査しない
         args: [--enforce-all]
@@ -27,46 +32,51 @@ repos:
       - id: mixed-line-ending
       - id: no-commit-to-branch
         args: [--branch, main]
-  - repo: https://github.com/koalaman/shellcheck-precommit
-    rev: v0.11.0
+  # ツールは mise.toml で pin した版を使う。git hook はシェルの PATH を引き継がないことがあるので、mise exec で起動する。
+  # ツールを指定しない mise exec は mise.toml の全ツールを解決し、未インストールのものを入れようとするので、hook が使うツールを指定する
+  - repo: local
     hooks:
       - id: shellcheck
+        name: Lint shell scripts with shellcheck
+        language: system
         # -x と SCRIPTDIR: source する lib.sh を、script と同じディレクトリから探して検査する
-        args: [-x, --source-path=SCRIPTDIR]
+        entry: mise exec shellcheck -- shellcheck -x --source-path=SCRIPTDIR
         # config.example は bash が source する設定で、拡張子が無いので明示する
         types: [text]
         files: ^(common|macos|ubuntu)/(.*\.sh|config\.example)$
-  - repo: https://github.com/crate-ci/typos
-    rev: v1.52.2
-    hooks:
       - id: typos
-        # prek はファイル名を直接渡すので、typos.toml の除外を渡したファイルにも適用する
-        args: [--force-exclude]
-  - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.32.0
-    hooks:
+        name: Check spelling with typos
+        language: system
+        # prek はファイル名を直接渡すので、typos.toml の除外を渡したファイルにも適用する。
+        # 明示的に渡されたファイルは binary でも検査するので、text だけを渡す
+        entry: mise exec typos -- typos --force-exclude
+        types: [text]
+      # --offline: 環境の token を拾っても、commit を GitHub API に依存させない。
+      # ファイルを渡すのは、作業ツリー全体を走査すると未追跡の草稿で commit が止まるため
       - id: zizmor
-        # --offline: commit を GitHub API に依存させない
-        args: [--persona, auditor, --strict-collection, --offline]
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.1
-    hooks:
+        name: Audit GitHub Actions workflows and hook config with zizmor
+        language: system
+        entry: mise exec zizmor -- zizmor --persona auditor --strict-collection --offline
+        files: ^(\.github/workflows/[^/]+\.ya?ml|\.pre-commit-config\.yaml)$
+      # staged の差分だけを見る。全履歴は CI が検査する
       - id: gitleaks
-      # gitleaks の hook は staged の差分だけを見るので、CI では manual stage で全履歴を検査する
-      - id: gitleaks
-        alias: gitleaks-history
-        name: Scan the whole git history for secrets with gitleaks
-        entry: gitleaks git --redact --verbose
+        name: Scan staged changes for secrets with gitleaks
+        language: system
+        entry: mise exec gitleaks -- gitleaks git --pre-commit --redact --staged --verbose
         pass_filenames: false
-        stages: [manual]
-  - repo: local
-    hooks:
       - id: commitlint
         name: Lint commit message with commitlint
         # language: node なので prek が node と依存を隔離環境に入れる。リポジトリに node は要らない
         language: node
+        # additional_dependencies が引く依存も公開から 7 日たった版に限る。npm の min-release-age は npm 11.10 以上でしか効かず、
+        # language_version が無いと prek は手元や runner に既にある Node.js とその npm を使うので、npm 11.10 以上を同梱する版を指定する
+        # renovate: depName=node
+        language_version: "26.15.0"
+        # prek は依存を npm install -g で入れ、global mode ではプロジェクトの .npmrc を読まないので、環境変数で渡す
+        env:
+          npm_config_min_release_age: "7"
         additional_dependencies:
-          ["@commitlint/cli@21.2.4", "@commitlint/config-conventional@21.2.4"]
+          ["@commitlint/cli@21.3.0", "@commitlint/config-conventional@21.3.0"]
         # commitlint は .config/ の設定を自動では探さない。prek は commit message のファイルを最後に渡すので、--edit を最後に置く
         entry: commitlint --config .config/commitlint.config.mjs --edit
         stages: [commit-msg]

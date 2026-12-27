@@ -4,7 +4,9 @@
 # git は無視したディレクトリの中を見ないので、ディレクトリの行だけでは中のファイルが追跡されない
 !/.github/
 !/.github/**/
+!/.github/renovate.json
 !/.github/workflows/ci.yaml
+!/.github/workflows/pr-title.yaml
 
 !/.config/
 !/.config/commitlint.config.mjs
@@ -37,6 +39,8 @@
 !/.pre-commit-config.yaml
 !/README.md
 !/LICENSE
+!/mise.lock
+!/mise.toml
 !/typos.toml
 
 # 後に書いた行が優先されるので、許可の行はこの節より上に足す。許可したディレクトリの下でも追跡しない。

@@ -1,0 +1,30 @@
+# mise.lock の形式 (lockfile_version = 5) を読めるのは 2026.11.15 から
+min_version = "2026.11.15"
+
+# exact version で pin し、latest にしない (Renovate が mise.lock と合わせて更新する)
+[tools]
+prek = "0.6.1"
+gitleaks = "8.30.1"
+shellcheck = "0.12.0"
+typos = "1.53.0"
+zizmor = "1.33.1"
+
+[tasks.pre-commit]
+description = "全ファイルに pre-commit の hook を実行する"
+# no-commit-to-branch は検証ではないので、main を checkout したままでも検証できるよう外す
+run = "prek run --all-files --skip no-commit-to-branch"
+
+[hooks]
+# CI は prek を直接実行するので、git hook を入れない
+postinstall = '[ -n "${CI:-}" ] || prek install'
+
+[settings]
+lockfile = true
+# 手元の mise use / mise upgrade 等がリモートの候補から版を選ぶとき、公開日を取得できる版のうち公開から 7 日未満のものを選ばない。
+# Renovate の更新の猶予は preset の minimumReleaseAge が担う
+minimum_release_age = "7d"
+
+# 手元でも CI の --locked と同じく mise.lock に無い版を拒否する。[settings] の locked はユーザーのグローバルな
+# tool にも効くので、このリポジトリの tool だけに効く tool_config に置く
+[tool_config]
+locked = true
