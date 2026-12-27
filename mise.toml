@@ -4,15 +4,25 @@ min_version = "2026.11.15"
 # exact version で pin し、latest にしない (Renovate が mise.lock と合わせて更新する)
 [tools]
 prek = "0.6.1"
+jactionlint = "v2.7.2"
+dprint = "0.67.1"
 gitleaks = "8.30.1"
-shellcheck = "0.12.0"
 typos = "1.53.0"
 zizmor = "1.33.1"
+# jactionlint は PATH の shellcheck で run: を検査するため、ローカルと CI で揃えて pin する。shellcheck hook も使う
+shellcheck = "0.12.0"
+hadolint = "2.16.1"
+# claude-sweep の reusable workflow が使う
+gh = "2.108.0"
 
 [tasks.pre-commit]
-description = "全ファイルに pre-commit の hook を実行する"
+description = "全ファイルに pre-commit の hook を実行する (CI の prek job のうち online の検査を除く部分)"
 # no-commit-to-branch は検証ではないので、main を checkout したままでも検証できるよう外す
 run = "prek run --all-files --skip no-commit-to-branch"
+
+[tasks.docs]
+description = "README.md のタスク一覧を mise.toml から生成し直す"
+run = "mise generate task-docs --inject --output README.md"
 
 [hooks]
 # CI は prek を直接実行するので、git hook を入れない
