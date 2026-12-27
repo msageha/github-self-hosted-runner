@@ -46,7 +46,7 @@ mise trust && mise install
 | shellcheck                | `common/`・`macos/`・`ubuntu/` の script と `config.example`                                               |
 | hadolint                  | `ubuntu/Dockerfile`                                                                                        |
 | typos                     | 英単語の typo                                                                                              |
-| zizmor                    | workflow のセキュリティ監査                                                                                |
+| zizmor                    | workflow と `.pre-commit-config.yaml` のセキュリティ監査                                                   |
 | gitleaks                  | staged の差分の secret                                                                                     |
 | commitlint (`commit-msg`) | commit message が [Conventional Commits](https://www.conventionalcommits.org/) か                          |
 
@@ -56,7 +56,7 @@ commit せずに全ファイルを検査するには `mise run pre-commit` を�
 
 ### Claude Code
 
-`@claude` のメンションに応答する workflow (`claude.yaml`) と、毎週月曜 9 時 (JST) に前回からの差分をレビューして指摘を issue にする workflow (`claude-sweep.yaml`) は、リポジトリの secret `CLAUDE_CODE_OAUTH_TOKEN` を使います。`@claude` への応答には、Claude の GitHub App をこのリポジトリに入れることも要ります。
+`@claude` のメンションに応答する workflow (`claude.yaml`) と、毎週月曜 9 時 (JST) に前回からの差分をレビューして指摘を issue にする workflow (`claude-sweep.yaml`) は、リポジトリの secret `CLAUDE_CODE_OAUTH_TOKEN` を使います。`@claude` への応答には、Claude の GitHub App をこのリポジトリに入れることも要ります。応答するのはリポジトリの所有者のメンションだけで、fork からの PR では動きません。
 
 ```sh
 claude setup-token

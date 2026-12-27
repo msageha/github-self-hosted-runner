@@ -8,9 +8,7 @@ failure-threshold: style
 ignored:
   # build のたびに apt の package を最新にするので (build-image.sh の --no-cache)、版を固定しない
   - DL3008
-  # USER を数値の ID で書かせる規則。sudoers と同じ名前の runner で書く
+  # USER を数値の ID で書かせるのは、Kubernetes の runAsNonRoot がユーザー名を解決できないため。この image は docker run で動かす
   - DL3066
-  # RUN の pipe は sha256sum に echo の出力を渡すだけで、検証の失敗は pipe の最後の sha256sum の終了 code に出る
-  - DL4006
 trustedRegistries:
   - docker.io
