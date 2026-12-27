@@ -42,7 +42,7 @@ mise trust && mise install
 | prek に組み込みの hook    | 行末の空白・末尾の改行・YAML / JSON / TOML の構文・shebang 等。main を checkout したままの commit を止める |
 | mise-task-docs            | 下のタスク一覧を `mise.toml` から生成する                                                                  |
 | dprint                    | JSON / YAML / Markdown / TOML / Dockerfile の整形                                                          |
-| jactionlint               | workflow の誤り                                                                                            |
+| arbitre                   | workflow の誤り                                                                                            |
 | shellcheck                | `common/`・`macos/`・`ubuntu/` の script と `config.example`                                               |
 | hadolint                  | `ubuntu/Dockerfile`                                                                                        |
 | typos                     | 英単語の typo                                                                                              |
@@ -50,7 +50,7 @@ mise trust && mise install
 | gitleaks                  | staged の差分の secret                                                                                     |
 | commitlint (`commit-msg`) | commit message が [Conventional Commits](https://www.conventionalcommits.org/) か                          |
 
-commit せずに全ファイルを検査するには `mise run pre-commit` を実行します (commit message と `no-commit-to-branch` を除く)。CI は PR ごとに同じ検査を実行します。加えて、参照する action の commit を GitHub の API で確かめ (zizmor と jactionlint の online の検査)、gitleaks で全履歴の secret を検出し (commit 時の gitleaks は staged の差分しか見ないため)、squash merge の commit title になる PR の題を commitlint で検査します。
+commit せずに全ファイルを検査するには `mise run pre-commit` を実行します (commit message と `no-commit-to-branch` を除く)。CI は PR ごとに同じ検査を実行します。加えて、参照する action の commit を GitHub の API で確かめ (zizmor と arbitre の online の検査)、gitleaks で全履歴の secret を検出し (commit 時の gitleaks は staged の差分しか見ないため)、squash merge の commit title になる PR の題を commitlint で検査します。
 
 ツールの版は `mise.toml` で固定し、手元と CI で揃えます。commitlint と、それを動かす Node.js の版だけは `.pre-commit-config.yaml` で固定し、最初に使うときに prek が入れます。版の更新は、Renovate が [msageha/.github の preset](https://github.com/msageha/.github/blob/main/renovate-preset.json) で行います。`ubuntu/Dockerfile` の base image は CI が build を試さないので、動くかを確かめてから手で上げます。
 
