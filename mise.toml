@@ -16,7 +16,7 @@ hadolint = "2.17.0"
 gh = "2.108.0"
 
 [tasks.pre-commit]
-description = "全ファイルに pre-commit の hook を実行する (CI の prek job のうち online の検査を除く部分)"
+description = "全ファイルに pre-commit の hook を実行する (CI の prek job と同じ検査)"
 # no-commit-to-branch は検証ではないので、main を checkout したままでも検証できるよう外す
 run = "prek run --all-files --skip no-commit-to-branch"
 
